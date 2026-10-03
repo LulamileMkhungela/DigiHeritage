@@ -1,5 +1,5 @@
 import type { ArchiveItem, Badge, Phrase, Progress } from '../types';
-import { dayKey, daysBetween } from './ids';
+import { addDays, dayKey, daysBetween } from './ids';
 
 // ------------------------------------------------------------------ XP rules
 // Contribution is rewarded more than consumption: the app exists to grow the
@@ -50,19 +50,41 @@ export function emptyProgress(): Progress {
     completedStories: [],
     phraseStats: {},
     badges: {},
+    beads: 20,
+    freezes: 0,
+    freezeLog: [],
+    today: { day: '', counts: {} },
+    quests: { day: '', claimed: [], chest: false },
+    streakMilestones: [],
+    puzzles: {},
+    avatar: [],
+    unlockedColors: [0, 1, 2],
+    giftsReceived: [],
+    bestDrum: 0,
+    bestEcho: {},
     counters: { recordings: 0, recipes: 0, sharedPacks: 0, importedItems: 0, verifications: 0, synced: 0 },
   };
 }
 
-/** Award XP and update the daily streak. Pure: returns a new object. */
+/** Award XP and update the daily streak. Pure: returns a new object.
+ * Missed days are covered by equipped Streak Freezes when available. */
 export function awardXp(p: Progress, amount: number, today: string = dayKey()): Progress {
   let streak = p.streak;
+  let freezes = p.freezes ?? 0;
+  let freezeLog = p.freezeLog ?? [];
   if (!p.lastActiveDay) streak = 1;
   else {
     const gap = daysBetween(p.lastActiveDay, today);
     if (gap === 0) streak = Math.max(1, streak);
     else if (gap === 1) streak = streak + 1;
-    else if (gap > 1) streak = 1;
+    else if (gap > 1) {
+      const missed = gap - 1;
+      if (freezes >= missed && streak > 0) {
+        freezes -= missed;
+        freezeLog = [...freezeLog, ...Array.from({ length: missed }, (_, i) => addDays(p.lastActiveDay!, i + 1))];
+        streak = streak + 1;
+      } else streak = 1;
+    }
   }
   return {
     ...p,
@@ -71,13 +93,36 @@ export function awardXp(p: Progress, amount: number, today: string = dayKey()): 
     streak,
     bestStreak: Math.max(p.bestStreak, streak),
     lastActiveDay: today,
+    freezes,
+    freezeLog,
   };
 }
 
-/** Streak as it should be displayed today (0 if a day was missed). */
+/** Streak as it should be displayed today (0 if missed days aren't covered by freezes). */
 export function displayStreak(p: Progress, today: string = dayKey()): number {
   if (!p.lastActiveDay) return 0;
-  return daysBetween(p.lastActiveDay, today) <= 1 ? p.streak : 0;
+  const gap = daysBetween(p.lastActiveDay, today);
+  if (gap <= 1) return p.streak;
+  return gap - 1 <= (p.freezes ?? 0) ? p.streak : 0;
+}
+
+/** Increment a per-day activity counter (resets automatically each day). */
+export function bump(p: Progress, key: string, n = 1, today: string = dayKey()): Progress {
+  const counts = p.today?.day === today ? { ...p.today.counts } : {};
+  counts[key] = (counts[key] ?? 0) + n;
+  return { ...p, today: { day: today, counts } };
+}
+
+/** Set a per-day counter to at least `value` (for "best today" style goals). */
+export function bumpMax(p: Progress, key: string, value: number, today: string = dayKey()): Progress {
+  const counts = p.today?.day === today ? { ...p.today.counts } : {};
+  counts[key] = Math.max(counts[key] ?? 0, value);
+  return { ...p, today: { day: today, counts } };
+}
+
+export function todayCount(p: Progress, key: string, today: string = dayKey()): number {
+  if (key === 'xp') return p.xpByDay[today] ?? 0;
+  return p.today?.day === today ? (p.today.counts[key] ?? 0) : 0;
 }
 
 /** Leitner-box spaced repetition update for a single phrase. */
@@ -128,6 +173,11 @@ export const BADGES: (Badge & { test: (p: Progress, items: ArchiveItem[]) => boo
   { id: 'bridge-builder', name: 'Bridge Builder', emoji: '🌉', description: 'Share a heritage pack with someone offline.', test: (p) => p.counters.sharedPacks >= 1 },
   { id: 'ubuntu', name: 'Ubuntu', emoji: '🤝', description: 'Receive 10 items from peers.', test: (p) => p.counters.importedItems >= 10 },
   { id: 'week-streak', name: 'Seven Suns', emoji: '☀️', description: 'Keep a 7-day streak.', test: (p) => p.bestStreak >= 7 },
+  { id: 'month-streak', name: 'Full Moon', emoji: '🌕', description: 'Keep a 30-day streak.', test: (p) => p.bestStreak >= 30 },
+  { id: 'wordsmith', name: 'Wordsmith', emoji: '🔤', description: 'Solve 5 Igama daily puzzles.', test: (p) => Object.values(p.puzzles ?? {}).filter((x) => x.won).length >= 5 },
+  { id: 'drummer', name: 'Heartbeat Drummer', emoji: '🥁', description: 'Reach level 5 in the Drum Circle.', test: (p) => (p.bestDrum ?? 0) >= 5 },
+  { id: 'roots', name: 'Deep Roots', emoji: '🌳', description: 'Add 5 people to your family tree.', test: (p) => (p.counters.rootsPeople ?? 0) >= 5 },
+  { id: 'askari', name: 'Answer Bearer', emoji: '📣', description: 'Answer 3 community requests.', test: (p) => (p.counters.answers ?? 0) >= 3 },
   { id: 'custodian', name: 'Custodian', emoji: '🛡️', description: 'Verify 3 community contributions.', test: (p) => p.counters.verifications >= 3 },
 ];
 

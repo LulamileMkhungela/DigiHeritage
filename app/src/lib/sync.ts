@@ -1,4 +1,4 @@
-import type { ArchiveItem, Profile } from '../types';
+import type { ArchiveItem, CommunityRequest, Profile } from '../types';
 import { blobToBase64, canLeaveDevice, checksum } from './pack';
 
 /**
@@ -11,7 +11,9 @@ import { blobToBase64, canLeaveDevice, checksum } from './pack';
  * server's moderation queue; only approved items are pulled down by others.
  */
 
-export interface ServerItem extends Omit<ArchiveItem, 'audio'> {
+export interface ServerItem extends Omit<ArchiveItem, 'audio' | 'image'> {
+  imageUrl?: string;
+  imageMime?: string;
   audioUrl?: string;
   audioMime?: string;
   audioDurationSec?: number;
@@ -62,12 +64,14 @@ export async function syncNow(
 
   // ---- push
   for (const item of upload) {
-    const { audio, ...rest } = item;
+    const { audio, image, ...rest } = item;
     const base64 = audio?.blob ? await blobToBase64(audio.blob) : undefined;
+    const imageB64 = image?.blob ? await blobToBase64(image.blob) : undefined;
     const body = {
       ...rest,
-      checksum: await checksum(item, base64),
+      checksum: await checksum(item, base64, imageB64),
       audio: audio && base64 ? { mime: audio.mime, durationSec: audio.durationSec, base64 } : undefined,
+      image: image && imageB64 ? { mime: image.mime, base64: imageB64 } : undefined,
       submittedBy: { name: profile.name, device: profile.deviceId },
     };
     const res = await fetch('/api/items', {
@@ -99,10 +103,16 @@ export async function syncNow(
       const a = await fetch(r.audioUrl);
       if (a.ok) audio = { mime: r.audioMime ?? 'audio/webm', durationSec: r.audioDurationSec ?? 0, blob: await a.blob() };
     }
-    const { audioUrl: _u, audioMime: _m, audioDurationSec: _d, status: _s, ...rest } = r;
+    let image: ArchiveItem['image'];
+    if (r.imageUrl) {
+      const im = await fetch(r.imageUrl);
+      if (im.ok) image = { mime: r.imageMime ?? 'image/jpeg', blob: await im.blob() };
+    }
+    const { audioUrl: _u, audioMime: _m, audioDurationSec: _d, status: _s, imageUrl: _iu, imageMime: _im, ...rest } = r;
     await save({
       ...rest,
       audio,
+      image,
       origin: 'server',
       syncedAt: now,
       provenance: [...(r.provenance ?? []), { at: now, event: 'synced', by: profile.name, device: profile.deviceId, note: 'Downloaded from community archive' }],
@@ -111,4 +121,70 @@ export async function syncNow(
   }
 
   return { ...summary, pulledAt: now };
+}
+
+// ---------------------------------------------------------------- requests
+
+/** Push unsynced local requests and pull open requests from the server. */
+export async function syncRequests(
+  local: CommunityRequest[],
+  since: string | undefined,
+): Promise<{ list: CommunityRequest[]; pushed: number; pulled: number; serverTime: string }> {
+  let pushed = 0;
+  const now = new Date().toISOString();
+  const list = [...local];
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (r.origin !== 'local' || r.syncedAt) continue;
+    const res = await fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
+    if (!res.ok) throw new Error(`Request upload failed (${res.status})`);
+    list[i] = { ...r, syncedAt: now };
+    pushed++;
+  }
+  const res = await fetch(`/api/requests${since ? `?since=${encodeURIComponent(since)}` : ''}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Request download failed (${res.status})`);
+  const data = (await res.json()) as { requests: CommunityRequest[]; serverTime: string };
+  const known = new Set(list.map((r) => r.id));
+  let pulled = 0;
+  for (const r of data.requests) {
+    if (known.has(r.id)) continue;
+    list.push({ ...r, origin: 'server', device: 'server', syncedAt: now });
+    pulled++;
+  }
+  return { list, pushed, pulled, serverTime: data.serverTime };
+}
+
+// ---------------------------------------------------------------- circles
+
+export interface CircleView {
+  code: string;
+  name: string;
+  week: string;
+  members: { name: string; xp: number; items: number; you: boolean }[];
+  totalXp: number;
+  totalItems: number;
+}
+
+async function jsonOrThrow<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Server error (${res.status})`);
+  return data as T;
+}
+
+export async function createCircle(name: string, profile: Profile): Promise<{ code: string; name: string }> {
+  const res = await fetch('/api/circles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, device: profile.deviceId, member: profile.name }),
+  });
+  return jsonOrThrow(res);
+}
+
+export async function pushCircleProgress(code: string, profile: Profile, week: string, xp: number, items: number): Promise<CircleView> {
+  const res = await fetch(`/api/circles/${encodeURIComponent(code)}/progress`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ device: profile.deviceId, name: profile.name, week, xp, items }),
+  });
+  return jsonOrThrow(res);
 }

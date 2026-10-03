@@ -26,6 +26,13 @@ export const CONCEPTS: Concept[] = [
   { id: 'child', english: 'Child', emoji: '🧒🏾' },
   { id: 'water', english: 'Water', emoji: '💧' },
   { id: 'food', english: 'Food', emoji: '🍲' },
+  { id: 'dog', english: 'Dog', emoji: '🐕' },
+  { id: 'cat', english: 'Cat', emoji: '🐈' },
+  { id: 'cow', english: 'Cow', emoji: '🐄' },
+  { id: 'goat', english: 'Goat', emoji: '🐐' },
+  { id: 'chicken', english: 'Chicken', emoji: '🐔' },
+  { id: 'lion', english: 'Lion', emoji: '🦁' },
+  { id: 'elephant', english: 'Elephant', emoji: '🐘' },
 ];
 
 export const CONCEPT_BY_ID: Record<string, Concept> = Object.fromEntries(
@@ -53,6 +60,13 @@ const TABLE: Partial<Record<LangCode, Table>> = {
     child: 'ingane',
     water: 'amanzi',
     food: 'ukudla',
+    dog: 'inja',
+    cat: 'ikati',
+    cow: ['inkomo', 'Cattle are central to many Nguni traditions, including ilobolo.'],
+    goat: 'imbuzi',
+    chicken: 'inkukhu',
+    lion: 'ibhubesi',
+    elephant: 'indlovu',
   },
   xh: {
     hello_one: 'Molo',
@@ -71,6 +85,13 @@ const TABLE: Partial<Record<LangCode, Table>> = {
     child: 'umntwana',
     water: 'amanzi',
     food: 'ukutya',
+    dog: 'inja',
+    cat: 'ikati',
+    cow: 'inkomo',
+    goat: 'ibhokhwe',
+    chicken: 'inkukhu',
+    lion: 'ingonyama',
+    elephant: 'indlovu',
   },
   af: {
     hello_one: 'Hallo',
@@ -89,6 +110,13 @@ const TABLE: Partial<Record<LangCode, Table>> = {
     child: 'kind',
     water: 'water',
     food: 'kos',
+    dog: 'hond',
+    cat: 'kat',
+    cow: 'koei',
+    goat: 'bok',
+    chicken: 'hoender',
+    lion: 'leeu',
+    elephant: 'olifant',
   },
   nso: {
     hello_one: ['Thobela', 'A respectful greeting, especially to elders. "Dumela" is also common.'],
@@ -107,6 +135,13 @@ const TABLE: Partial<Record<LangCode, Table>> = {
     child: 'ngwana',
     water: 'meetse',
     food: 'dijo',
+    dog: 'mpša',
+    cat: 'katse',
+    cow: 'kgomo',
+    goat: 'pudi',
+    chicken: 'kgogo',
+    lion: 'tau',
+    elephant: 'tlou',
   },
   tn: {
     hello_one: 'Dumela',
@@ -125,6 +160,13 @@ const TABLE: Partial<Record<LangCode, Table>> = {
     child: 'ngwana',
     water: 'metsi',
     food: 'dijo',
+    dog: 'ntša',
+    cat: 'katse',
+    cow: 'kgomo',
+    goat: 'podi',
+    chicken: 'koko',
+    lion: 'tau',
+    elephant: 'tlou',
   },
   st: {
     hello_one: 'Dumela',
@@ -143,6 +185,13 @@ const TABLE: Partial<Record<LangCode, Table>> = {
     child: 'ngwana',
     water: 'metsi',
     food: 'dijo',
+    dog: 'ntja',
+    cat: 'katse',
+    cow: 'kgomo',
+    goat: 'podi',
+    chicken: 'kgoho',
+    lion: 'tau',
+    elephant: 'tlou',
   },
 };
 
@@ -197,6 +246,15 @@ export const UNITS: Unit[] = [
     conceptIds: ['mother', 'father', 'grandmother', 'child', 'water', 'food'],
     cultureNote:
       'Kinship terms are often extended: an aunt may be called "mother" and any elder woman "grandmother" as a mark of respect — Ubuntu in everyday speech.',
+  },
+  {
+    id: 'animals',
+    title: 'Animals',
+    emoji: '🐄',
+    description: 'Animals of the home and the veld.',
+    conceptIds: ['dog', 'cat', 'cow', 'goat', 'chicken', 'lion', 'elephant'],
+    cultureNote:
+      'Animals carry deep meaning: cattle signify wealth and bind families together, and many clans have an animal totem that members honour and traditionally do not eat. Ask an elder about your family\'s totem.',
   },
 ];
 

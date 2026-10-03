@@ -6,6 +6,7 @@ import { LANGUAGES, LANG_BY_CODE } from '../content/languages';
 import { KIND_INFO, VERIFICATION_INFO } from '../components/meta';
 import { ACCESS_INFO } from '../lib/pack';
 import { formatDuration } from '../lib/ids';
+import { blobUrl } from '../lib/image';
 
 export default function Archive() {
   const { items } = useApp();
@@ -33,6 +34,12 @@ export default function Archive() {
             <p className="muted small">Everything here lives on your phone and works offline.</p>
           </div>
           <button className="btn primary" onClick={() => go('contribute')}>＋ Add</button>
+        </div>
+        <div className="chip-row">
+          <button className="chip" onClick={() => go('contribute?kind=oral-history&interview=1')}>🎤 Interview mode</button>
+          <button className="chip" onClick={() => go('requests')}>📣 Community requests</button>
+          <button className="chip" onClick={() => go('roots')}>🌳 Family Roots</button>
+          <button className="chip" onClick={() => go('play/pictures')}>🖼️ Picture Dictionary</button>
         </div>
         <input className="input" placeholder="Search stories, recipes, speakers, places…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="chip-row">
@@ -62,7 +69,7 @@ export default function Archive() {
         <div className="list">
           {list.map((i) => (
             <button key={i.id} className="list-item" onClick={() => go(`item/${i.id}`)}>
-              <span className="emoji">{KIND_INFO[i.kind].emoji}</span>
+              {i.image?.blob ? <img className="thumb" src={blobUrl(i.image.blob)} alt="" /> : <span className="emoji">{KIND_INFO[i.kind].emoji}</span>}
               <span className="grow left">
                 <b>{i.title}</b>
                 <span className="small muted block">

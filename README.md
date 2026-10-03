@@ -11,12 +11,24 @@ DigiHeritage is an offline-first, installable web app (PWA) with a small communi
 | XP, levels, streaks, badges, spaced-repetition review | Custodian **verification** and community endorsements | Opportunistic sync to a **moderated** community archive |
 | Community recordings become lesson audio | Everything stored on the device (IndexedDB) | Runs on a Raspberry Pi hub at a school, with no internet needed |
 
+### ✨ Play every day (Phase 2)
+
+| | |
+|---|---|
+| 🔤 **Igama**: a daily word puzzle in all 6 languages, with an emoji share grid | 💬 **Conversations**: scripted roleplay (Visiting Gogo…), offline and free |
+| 🎧 **Echo coach**: on-device pronunciation scoring (MFCC + DTW) and a click-consonant guide | 🥁 **Drum Circle**: a call-and-response rhythm game |
+| 🖼️ **Picture words**: photograph and name objects, then play Picture Match | 👪 **Family Game Night**: pass-and-play quiz for 2–6 players on one phone |
+| 🎯 **Daily quests + reward chest**, streak freezes, repair and milestones | 🎁 **Gift a streak freeze** phone-to-phone with no data |
+| 🎤 **Interview Mode** with chapter markers · 📣 **Ask the community** with bead bounties | 🌳 **Family roots** tree (family-only) · 👥 **Learning circles** · 📅 **Heritage calendar** · 📊 **My Week recap** · 📿 **Bead avatar** |
+
+Research, competitor matrix and honest limits: [docs/10](docs/10-innovation-features.md).
+
 ## Quick start
 
 ```bash
 npm run setup     # installs client dependencies (the server has none)
 npm run dev       # sync server on :8787 (demo auto-approve) + app on :5173
-npm test          # 22 automated tests (unit, UI smoke, device→server→device, server API)
+npm test          # 61 automated tests (unit, full UI click-through, device→server→device, server API)
 ```
 
 Production (one process serves the PWA and API):
@@ -41,6 +53,7 @@ Requirements: Node ≥ 20. Recording audio needs HTTPS or localhost.
 | 07 | [Funding & sustainability](docs/07-funding-sustainability.md) | Free-core model, SA and international funders, 5-year sketch, legal structure, partnerships |
 | 08 | [Pilot playbook](docs/08-pilot-playbook.md) | Site selection, launch-day agenda, 8-week teacher guide, local hub setup, troubleshooting |
 | 09 | [Pitch kit](docs/09-pitch.md) | One-pager, 3-minute pitch script, demo script, FAQ |
+| 10 | [Innovation features](docs/10-innovation-features.md) | Competitor research (Duolingo, Wordle/FirstVoices, Woolaroo, Busuu, StoryCorps, Wrapped, DTW research), the feature matrix, bead economy, privacy, and limits |
 
 ## Repository layout
 
@@ -48,8 +61,10 @@ Requirements: Node ≥ 20. Recording audio needs HTTPS or localhost.
 app/        React + TypeScript + Vite PWA (offline, IndexedDB, MediaRecorder, Web Share)
   src/content/   languages · phrases & units · stories & proverbs · seed archive
   src/lib/       lessons · progress (XP/streak/Leitner/badges) · pack (P2P) · sync · audio · db
+                 engage (quests/freezes/chest) · puzzle · echo (MFCC+DTW) · rhythm · gamenight · image · roots · calendar · wrapped
   src/screens/   Home · Learn · Lesson · Phrasebook · Stories · Archive · Contribute · Item · Share · Profile
-server/     zero-dependency Node server: sync API, moderation queue, stats, static hosting
+                 Play · Puzzle · Conversation · Echo · Drum · Pictures · GameNight · Requests · Roots · Circles · Shop · Calendar · Wrapped
+server/     zero-dependency Node server: sync API, moderation queue, images, community requests, circles, stats, static hosting
 docs/       the full plan (above)
 scripts/    dev runner
 ```

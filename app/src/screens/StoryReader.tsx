@@ -4,7 +4,7 @@ import { back, go } from '../router';
 import { STORY_BY_ID } from '../content/stories';
 import { LANG_BY_CODE } from '../content/languages';
 import type { LangCode } from '../types';
-import { XP } from '../lib/progress';
+import { XP, bump } from '../lib/progress';
 
 /** Render [[word|lang|meaning]] markers as tappable vocab chips. */
 function renderParagraph(text: string, onWord: (w: { word: string; lang: LangCode; meaning: string }) => void): ReactNode[] {
@@ -53,9 +53,10 @@ export default function StoryReader({ id }: { id: string }) {
     }
     const finalScore = score;
     const xp = already ? finalScore * 5 : XP.storyRead + finalScore * XP.storyQuizCorrect;
-    award(xp, already ? 'Story re-read' : 'Story complete', (p) =>
-      p.completedStories.includes(story.id) ? p : { ...p, completedStories: [...p.completedStories, story.id] },
-    );
+    award(xp, already ? 'Story re-read' : 'Story complete', (p) => {
+      const next = bump(p, 'story');
+      return next.completedStories.includes(story.id) ? next : { ...next, completedStories: [...next.completedStories, story.id] };
+    });
     setMode('done');
   };
 

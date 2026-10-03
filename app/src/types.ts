@@ -109,7 +109,7 @@ export interface Proverb {
 
 // ---------------------------------------------------------------- Archive
 
-export type ItemKind = 'oral-history' | 'recipe' | 'folklore' | 'song' | 'proverb' | 'pronunciation';
+export type ItemKind = 'oral-history' | 'recipe' | 'folklore' | 'song' | 'proverb' | 'pronunciation' | 'picture';
 
 /**
  * Access levels follow community cultural protocols (inspired by Mukurtu /
@@ -161,6 +161,14 @@ export interface ArchiveItem {
   verification: Verification;
   endorsements: number;
   audio?: { mime: string; durationSec: number; blob: Blob };
+  /** Photo (Picture Dictionary). Compressed JPEG on device. */
+  image?: { mime: string; blob: Blob };
+  /** Interview chapters: seconds offset + the question asked. */
+  chapters?: { t: number; label: string }[];
+  /** If this item answers a community request. */
+  requestId?: string;
+  /** Roots: family-tree person this item is about. */
+  personId?: string;
   createdAt: string;
   updatedAt: string;
   provenance: Provenance[];
@@ -198,6 +206,23 @@ export interface Progress {
   completedStories: string[];
   phraseStats: Record<string, PhraseStat>;
   badges: Record<string, string>; // badgeId -> earned ISO date
+  /** Beads (ubuhlalu) — in-app currency earned by learning & preserving. */
+  beads: number;
+  /** Equipped streak freezes (max 3). */
+  freezes: number;
+  freezeLog: string[]; // days covered by a freeze
+  /** Per-day activity counters, used by Daily Quests. Reset each day. */
+  today: { day: string; counts: Record<string, number> };
+  quests: { day: string; claimed: string[]; chest: boolean };
+  streakMilestones: number[];
+  /** Igama daily puzzle: key `${day}:${lang}`. */
+  puzzles: Record<string, { guesses: string[]; done: boolean; won: boolean }>;
+  /** Beadwork avatar: palette indices, 6 columns × 8 rows (mirrored to 12). */
+  avatar: number[];
+  unlockedColors: number[];
+  giftsReceived: string[];
+  bestDrum: number;
+  bestEcho: Record<string, number>;
   counters: {
     recordings: number;
     recipes: number;
@@ -205,6 +230,10 @@ export interface Progress {
     importedItems: number;
     verifications: number;
     synced: number;
+    rootsPeople?: number;
+    answers?: number;
+    gamesPlayed?: number;
+    conversations?: number;
   };
 }
 
@@ -213,4 +242,46 @@ export interface Badge {
   name: string;
   emoji: string;
   description: string;
+}
+
+// ---------------------------------------------------------------- Community
+
+export interface CommunityRequest {
+  id: string;
+  lang: LangCode;
+  kind: 'word' | 'phrase' | 'story' | 'song';
+  prompt: string; // e.g. "How do you say 'rainbow'?"
+  context?: string;
+  requestedBy: string;
+  device: string;
+  createdAt: string;
+  bounty: number; // beads offered (paid by requester)
+  origin: 'local' | 'peer' | 'server';
+  syncedAt?: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  isibongo?: string; // clan name / surname
+  praises?: string; // clan praises (e.g. izithakazelo)
+  born?: string;
+  place?: string;
+  notes?: string;
+  parents: string[];
+  itemIds: string[];
+}
+
+export interface Gift {
+  id: string;
+  kind: 'freeze';
+  from: string; // name
+  device: string;
+  to?: string;
+  createdAt: string;
+}
+
+export interface Circle {
+  code: string;
+  name: string;
 }

@@ -5,7 +5,7 @@ import type { Exercise, LangCode, Phrase } from '../types';
 import { LANG_BY_CODE } from '../content/languages';
 import { UNIT_BY_ID, phrasesFor } from '../content/phrases';
 import { buildLesson, buildUnitLesson, isCorrect } from '../lib/lessons';
-import { XP, duePhrases, recordAnswer } from '../lib/progress';
+import { XP, duePhrases, recordAnswer, bump } from '../lib/progress';
 import { findPronunciation, speak } from '../lib/audio';
 import { shuffle } from '../lib/ids';
 import SpeakButton from '../components/SpeakButton';
@@ -71,13 +71,15 @@ export default function Lesson({ lang, unitId }: { lang: LangCode; unitId: strin
   const total = queue.length;
   const ex = queue[idx];
 
-  const complete = () => {
-    const correct = answers.filter((a) => a.ok).length;
-    const perfect = mistakes === 0;
+  const complete = (extra: { id: string; ok: boolean }[] = [], extraMistakes = 0) => {
+    const all = [...answers, ...extra];
+    const correct = all.filter((a) => a.ok).length;
+    const perfect = mistakes + extraMistakes === 0;
     const xp = correct * XP.correctAnswer + XP.lessonComplete + (perfect ? XP.perfectLesson : 0);
     award(xp, perfect ? 'Perfect lesson!' : 'Lesson complete', (p) => {
-      let next = p;
-      for (const a of answers) next = recordAnswer(next, a.id, a.ok);
+      let next = bump(p, 'lesson');
+      if (perfect) next = bump(next, 'perfect');
+      for (const a of all) next = recordAnswer(next, a.id, a.ok);
       if (unit) {
         const key = `${lang}:${unit.id}`;
         next = { ...next, completedUnits: { ...next.completedUnits, [key]: (next.completedUnits[key] ?? 0) + 1 } };
@@ -101,10 +103,10 @@ export default function Lesson({ lang, unitId }: { lang: LangCode; unitId: strin
     if (ok && findPronunciation(items, ex.phrase.id)) speak(items, ex.phrase.id, ex.phrase.lang, ex.phrase.text);
   };
 
-  const next = () => {
+  const next = (extra: { id: string; ok: boolean }[] = [], extraMistakes = 0) => {
     setPicked(undefined);
     setStatus('answer');
-    if (idx + 1 >= queue.length) complete();
+    if (idx + 1 >= queue.length) complete(extra, extraMistakes);
     else setIdx(idx + 1);
   };
 
@@ -136,9 +138,11 @@ export default function Lesson({ lang, unitId }: { lang: LangCode; unitId: strin
 
       {ex.kind === 'match' ? (
         <MatchRound key={idx} pairs={ex.pairs} onDone={(ok, wrong) => {
-          setAnswers((a) => [...a, ...ok.map((p) => ({ id: p.id, ok: true }))]);
+          const extra = ok.map((p) => ({ id: p.id, ok: true }));
+          setAnswers((a) => [...a, ...extra]);
           setMistakes((m) => m + wrong);
-          next();
+          // pass the round's results through: state updates above aren't visible yet
+          next(extra, wrong);
         }} />
       ) : (
         <section className="card exercise">
@@ -176,7 +180,7 @@ export default function Lesson({ lang, unitId }: { lang: LangCode; unitId: strin
             </p>
             {ex.phrase.note && <p className="small">{ex.phrase.note}</p>}
           </div>
-          <button className="btn primary" onClick={next} autoFocus>Continue</button>
+          <button className="btn primary" onClick={() => next()} autoFocus>Continue</button>
         </div>
       )}
     </div>

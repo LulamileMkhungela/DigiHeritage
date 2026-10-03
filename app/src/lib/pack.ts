@@ -1,4 +1,4 @@
-import type { Access, ArchiveItem, Profile, Verification } from '../types';
+import type { Access, ArchiveItem, CommunityRequest, Gift, Person, Profile, Verification } from '../types';
 
 /**
  * Heritage packs (.dhpack) — the unit of offline, peer-to-peer sharing.
@@ -14,8 +14,9 @@ export const PACK_FORMAT = 'dhpack';
 export const PACK_VERSION = 1;
 export const MAX_PACK_BYTES = 50 * 1024 * 1024;
 
-export interface PackItem extends Omit<ArchiveItem, 'audio'> {
+export interface PackItem extends Omit<ArchiveItem, 'audio' | 'image'> {
   audio?: { mime: string; durationSec: number; base64: string };
+  image?: { mime: string; base64: string };
 }
 
 export interface PackFile {
@@ -25,6 +26,12 @@ export interface PackFile {
   sender: { name: string; device: string };
   note?: string;
   items: PackItem[];
+  /** Community requests ("How do you say…?") travel with packs too. */
+  requests?: CommunityRequest[];
+  /** Ubuntu gifts, e.g. a streak freeze for a friend. */
+  gifts?: Gift[];
+  /** Family tree — only included when the sender opts in to family sharing. */
+  roots?: Person[];
 }
 
 export type ShareTarget = 'peer' | 'server';
@@ -87,8 +94,14 @@ function fnv1a(str: string): string {
 }
 
 /** Content fingerprint over the fields that define an item (not its metadata). */
-export async function checksum(item: Pick<ArchiveItem, 'id' | 'title' | 'kind' | 'lang' | 'transcript' | 'description'>, audioB64?: string): Promise<string> {
-  const material = JSON.stringify([item.id, item.title, item.kind, item.lang, item.description, item.transcript ?? '', audioB64 ?? '']);
+export async function checksum(
+  item: Pick<ArchiveItem, 'id' | 'title' | 'kind' | 'lang' | 'transcript' | 'description'>,
+  audioB64?: string,
+  imageB64?: string,
+): Promise<string> {
+  const fields: string[] = [item.id, item.title, item.kind, item.lang, item.description, item.transcript ?? '', audioB64 ?? ''];
+  if (imageB64) fields.push(imageB64); // appended only when present: old checksums stay valid
+  const material = JSON.stringify(fields);
   const subtle = globalThis.crypto?.subtle;
   if (subtle) {
     const digest = await subtle.digest('SHA-256', new TextEncoder().encode(material));
@@ -108,6 +121,9 @@ export interface CreatePackOptions {
   allowFamily?: boolean;
   note?: string;
   now?: Date;
+  requests?: CommunityRequest[];
+  gifts?: Gift[];
+  roots?: Person[];
 }
 
 export async function createPack(
@@ -122,12 +138,14 @@ export async function createPack(
       excluded.push(item);
       continue;
     }
-    const { audio, ...rest } = item;
+    const { audio, image, ...rest } = item;
     let packAudio: PackItem['audio'];
     if (audio?.blob) {
       packAudio = { mime: audio.mime, durationSec: audio.durationSec, base64: await blobToBase64(audio.blob) };
     }
-    packItems.push({ ...rest, audio: packAudio, checksum: await checksum(item, packAudio?.base64) });
+    let packImage: PackItem['image'];
+    if (image?.blob) packImage = { mime: image.mime, base64: await blobToBase64(image.blob) };
+    packItems.push({ ...rest, audio: packAudio, image: packImage, checksum: await checksum(item, packAudio?.base64, packImage?.base64) });
   }
   return {
     pack: {
@@ -137,6 +155,9 @@ export async function createPack(
       sender: { name: profile.name, device: profile.deviceId },
       note: opts.note,
       items: packItems,
+      ...(opts.requests?.length ? { requests: opts.requests.map((r) => ({ ...r, origin: 'peer' as const, syncedAt: undefined })) } : {}),
+      ...(opts.gifts?.length ? { gifts: opts.gifts } : {}),
+      ...(opts.allowFamily && opts.roots?.length ? { roots: opts.roots } : {}),
     },
     excluded,
   };
@@ -149,7 +170,8 @@ export function packToBlob(pack: PackFile): Blob {
 export function packFileName(pack: PackFile): string {
   const date = pack.createdAt.slice(0, 10);
   const who = pack.sender.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'friend';
-  return `digiheritage-${who}-${date}-${pack.items.length}items.dhpack`;
+  const gift = pack.gifts?.length ? '-gift' : '';
+  return `digiheritage-${who}-${date}-${pack.items.length}items${gift}.dhpack`;
 }
 
 // ------------------------------------------------------------------ parse
@@ -173,6 +195,9 @@ export function parsePack(text: string): PackFile {
     if (!it || typeof it.id !== 'string' || typeof it.title !== 'string' || typeof it.kind !== 'string')
       throw new PackError('Pack contains a damaged item.');
   }
+  if (d.requests !== undefined && !Array.isArray(d.requests)) throw new PackError('Pack requests are damaged.');
+  if (d.gifts !== undefined && !Array.isArray(d.gifts)) throw new PackError('Pack gifts are damaged.');
+  if (d.roots !== undefined && !Array.isArray(d.roots)) throw new PackError('Pack family tree is damaged.');
   return d as PackFile;
 }
 
@@ -200,7 +225,7 @@ export async function mergePack(
       continue;
     }
     if (incoming.checksum) {
-      const actual = await checksum(incoming, incoming.audio?.base64);
+      const actual = await checksum(incoming, incoming.audio?.base64, incoming.image?.base64);
       // Only compare like with like (sha256 vs fnv fallback on old devices).
       if (actual.split(':')[0] === incoming.checksum.split(':')[0] && actual !== incoming.checksum) {
         result.rejected.push({ title: incoming.title, reason: 'Content was altered or damaged in transit.' });
@@ -235,14 +260,69 @@ export async function mergePack(
       continue;
     }
 
-    const { audio, ...rest } = incoming;
+    const { audio, image, ...rest } = incoming;
     result.added.push({
       ...rest,
       audio: audio ? { mime: audio.mime, durationSec: audio.durationSec, blob: base64ToBlob(audio.base64, audio.mime) } : undefined,
+      image: image && /^image\/(jpeg|png|webp)$/.test(image.mime) ? { mime: image.mime, blob: base64ToBlob(image.base64, image.mime) } : undefined,
       origin: 'peer',
       syncedAt: undefined,
       provenance: [...(incoming.provenance ?? []), hop],
     });
   }
   return result;
+}
+
+// ------------------------------------------------------------------ extras
+
+/** Merge requests by id. Returns the combined list and how many were new. */
+export function mergeRequests(local: CommunityRequest[], incoming: CommunityRequest[] = [], origin: CommunityRequest['origin'] = 'peer') {
+  const map = new Map(local.map((r) => [r.id, r]));
+  let added = 0;
+  for (const r of incoming) {
+    if (!r || typeof r.id !== 'string' || typeof r.prompt !== 'string' || typeof r.lang !== 'string') continue;
+    if (!map.has(r.id)) {
+      map.set(r.id, { ...r, prompt: r.prompt.slice(0, 280), context: r.context?.slice(0, 500), origin });
+      added++;
+    }
+  }
+  return { list: Array.from(map.values()), added };
+}
+
+/** Accept gifts addressed to anyone (or to this name) and not from this device. */
+export function acceptableGifts(gifts: Gift[] = [], me: Pick<Profile, 'name' | 'deviceId'>, alreadyReceived: string[]): Gift[] {
+  return gifts.filter(
+    (g) =>
+      g &&
+      g.kind === 'freeze' &&
+      typeof g.id === 'string' &&
+      g.device !== me.deviceId &&
+      !alreadyReceived.includes(g.id) &&
+      (!g.to || g.to.trim().toLowerCase() === me.name.trim().toLowerCase()),
+  );
+}
+
+/** Merge a family tree: union of people by id; parents & linked items unioned. */
+export function mergeRoots(local: Person[], incoming: Person[] = []) {
+  const map = new Map(local.map((p) => [p.id, p]));
+  let added = 0;
+  for (const p of incoming) {
+    if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') continue;
+    const prev = map.get(p.id);
+    if (!prev) {
+      map.set(p.id, { ...p, parents: p.parents ?? [], itemIds: p.itemIds ?? [] });
+      added++;
+    } else {
+      map.set(p.id, {
+        ...prev,
+        isibongo: prev.isibongo || p.isibongo,
+        born: prev.born || p.born,
+        place: prev.place || p.place,
+        notes: prev.notes || p.notes,
+        parents: Array.from(new Set([...prev.parents, ...(p.parents ?? [])])),
+        itemIds: Array.from(new Set([...prev.itemIds, ...(p.itemIds ?? [])])),
+      });
+    }
+  }
+  return { list: Array.from(map.values()), added };
 }

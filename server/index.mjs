@@ -20,7 +20,10 @@ import { createHash } from 'node:crypto';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BODY = 60 * 1024 * 1024;
-const KINDS = new Set(['oral-history', 'recipe', 'folklore', 'song', 'proverb', 'pronunciation']);
+const KINDS = new Set(['oral-history', 'recipe', 'folklore', 'song', 'proverb', 'pronunciation', 'picture']);
+const REQUEST_KINDS = new Set(['word', 'phrase', 'story', 'song']);
+const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const MAX_IMAGE_B64 = 3 * 1024 * 1024;
 const LANGS = new Set(['zu', 'xh', 'af', 'nso', 'tn', 'st', 'ts', 'ss', 've', 'nr', 'en', 'sasl']);
 // Tiny illustrative blocklist — real moderation = trained custodians + ML assist.
 const FLAG_TERMS = ['http://', 'https://', 'buy now', 'casino', 'crypto giveaway'];
@@ -31,19 +34,35 @@ export class Store {
   constructor(dir) {
     this.dir = dir;
     this.audioDir = path.join(dir, 'audio');
+    this.imageDir = path.join(dir, 'images');
     this.file = path.join(dir, 'items.json');
+    this.requestsFile = path.join(dir, 'requests.json');
+    this.circlesFile = path.join(dir, 'circles.json');
     mkdirSync(this.audioDir, { recursive: true });
-    this.items = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : [];
+    mkdirSync(this.imageDir, { recursive: true });
+    const load = (f, fallback) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : fallback);
+    this.items = load(this.file, []);
+    this.requests = load(this.requestsFile, []);
+    this.circles = load(this.circlesFile, {});
     this.writing = Promise.resolve();
   }
-  persist() {
+  write(file, data) {
     // Serialise writes; write-then-rename so a crash never corrupts the file.
     this.writing = this.writing.then(async () => {
-      const tmp = `${this.file}.tmp`;
-      await writeFile(tmp, JSON.stringify(this.items, null, 1));
-      await rename(tmp, this.file);
+      const tmp = `${file}.tmp`;
+      await writeFile(tmp, JSON.stringify(data, null, 1));
+      await rename(tmp, file);
     });
     return this.writing;
+  }
+  persist() {
+    return this.write(this.file, this.items);
+  }
+  persistRequests() {
+    return this.write(this.requestsFile, this.requests);
+  }
+  persistCircles() {
+    return this.write(this.circlesFile, this.circles);
   }
   get(id) {
     return this.items.find((i) => i.id === id);
@@ -87,7 +106,39 @@ export function validate(body) {
     if (typeof body.audio.base64 !== 'string' || typeof body.audio.mime !== 'string') return 'Invalid audio';
     if (!body.audio.mime.startsWith('audio/')) return 'Audio must be an audio/* type';
   }
+  if (body.image) {
+    if (typeof body.image.base64 !== 'string' || !IMAGE_EXT[body.image.mime]) return 'Image must be JPEG, PNG or WebP';
+    if (body.image.base64.length > MAX_IMAGE_B64) return 'Image too large (max ~2 MB)';
+  }
+  if (body.chapters !== undefined && (!Array.isArray(body.chapters) || body.chapters.length > 100)) return 'Invalid chapters';
   return null;
+}
+
+export function validateRequest(body) {
+  if (!body || typeof body !== 'object') return 'Body must be a JSON object';
+  if (typeof body.id !== 'string' || !/^[\w-]{4,80}$/.test(body.id)) return 'Invalid id';
+  if (!LANGS.has(body.lang)) return 'Invalid language';
+  if (!REQUEST_KINDS.has(body.kind)) return 'Invalid kind';
+  if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 280) return 'Prompt must be 1–280 characters';
+  if (body.context && String(body.context).length > 500) return 'Context too long';
+  if (typeof body.requestedBy !== 'string' || body.requestedBy.length > 60) return 'Invalid name';
+  return null;
+}
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function circleCode(existing) {
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 6; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    if (!existing[c]) return c;
+  }
+}
+
+function circleView(circle, code, week, device) {
+  const members = Object.entries(circle.members)
+    .map(([dev, m]) => ({ name: m.name, xp: m.weeks?.[week] ?? 0, items: m.items ?? 0, you: dev === device }))
+    .sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
+  return { code, name: circle.name, week, members, totalXp: members.reduce((s, m) => s + m.xp, 0), totalItems: members.reduce((s, m) => s + m.items, 0) };
 }
 
 export function flagReasons(body) {
@@ -96,8 +147,12 @@ export function flagReasons(body) {
 }
 
 function publicView(item) {
-  const { audioFile, submittedBy, moderation, ...rest } = item;
-  return { ...rest, audioUrl: audioFile ? `/api/audio/${encodeURIComponent(item.id)}` : undefined };
+  const { audioFile, imageFile, submittedBy, moderation, ...rest } = item;
+  return {
+    ...rest,
+    audioUrl: audioFile ? `/api/audio/${encodeURIComponent(item.id)}` : undefined,
+    imageUrl: imageFile ? `/api/image/${encodeURIComponent(item.id)}` : undefined,
+  };
 }
 
 export function createServer({ dataDir = path.join(__dirname, 'data'), autoApprove = false, custodianToken = '', staticDir } = {}) {
@@ -137,13 +192,22 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
           audioMime = body.audio.mime;
           await writeFile(path.join(store.audioDir, audioFile), buf);
         }
+        let imageFile;
+        let imageMime;
+        if (body.image) {
+          imageMime = body.image.mime;
+          imageFile = `${body.id}.${IMAGE_EXT[imageMime]}`;
+          await writeFile(path.join(store.imageDir, imageFile), Buffer.from(body.image.base64, 'base64'));
+        }
         const flags = flagReasons(body);
         const status = autoApprove && flags.length === 0 ? 'approved' : 'pending';
-        const { audio, ...meta } = body;
+        const { audio, image: _image, ...meta } = body;
         const item = {
           ...meta,
           audioFile,
           audioMime,
+          imageFile,
+          imageMime,
           audioDurationSec: audio?.durationSec ?? 0,
           status,
           receivedAt: now,
@@ -164,6 +228,93 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
         const file = path.join(store.audioDir, item.audioFile);
         res.writeHead(200, { 'Content-Type': item.audioMime ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'public, max-age=31536000, immutable' });
         return createReadStream(file).pipe(res);
+      }
+
+      const imageMatch = p.match(/^\/api\/image\/([\w-]+)$/);
+      if (imageMatch && req.method === 'GET') {
+        const item = store.get(imageMatch[1]);
+        if (!item?.imageFile || (item.status !== 'approved' && !isCustodian(req))) return json(res, 404, { error: 'Not found' });
+        const file = path.join(store.imageDir, item.imageFile);
+        res.writeHead(200, { 'Content-Type': item.imageMime, 'Content-Length': statSync(file).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+        return createReadStream(file).pipe(res);
+      }
+
+      // ---------------------------------------------------------- community requests
+      if (p === '/api/requests' && req.method === 'GET') {
+        const since = url.searchParams.get('since');
+        const requests = store.requests
+          .filter((r) => r.status === 'open')
+          .filter((r) => !since || r.receivedAt > since)
+          .map(({ status: _s, flags: _f, device: _d, ...r }) => r);
+        return json(res, 200, { requests, serverTime: new Date().toISOString() });
+      }
+
+      if (p === '/api/requests' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 50_000));
+        const err = validateRequest(body);
+        if (err) return json(res, 400, { error: err });
+        const existing = store.requests.find((r) => r.id === body.id);
+        if (existing) return json(res, 200, { id: existing.id, status: existing.status, duplicate: true });
+        const flags = flagReasons({ title: body.prompt, description: body.context });
+        const now = new Date().toISOString();
+        const reqItem = {
+          id: body.id,
+          lang: body.lang,
+          kind: body.kind,
+          prompt: body.prompt.trim(),
+          context: body.context ? String(body.context).trim() : undefined,
+          requestedBy: body.requestedBy || 'Someone',
+          device: typeof body.device === 'string' ? body.device.slice(0, 80) : 'unknown',
+          bounty: Math.max(0, Math.min(100, Number(body.bounty) || 0)),
+          createdAt: typeof body.createdAt === 'string' ? body.createdAt : now,
+          receivedAt: now,
+          status: flags.length ? 'flagged' : 'open',
+          flags,
+        };
+        store.requests.push(reqItem);
+        await store.persistRequests();
+        return json(res, 201, { id: reqItem.id, status: reqItem.status });
+      }
+
+      // ---------------------------------------------------------- circles (leaderboards)
+      if (p === '/api/circles' && req.method === 'POST') {
+        const { name, device, member } = JSON.parse((await readBody(req, 10_000)) || '{}');
+        if (typeof name !== 'string' || !name.trim() || name.length > 60) return json(res, 400, { error: 'Circle name must be 1–60 characters' });
+        if (typeof device !== 'string' || !device || device.length > 80) return json(res, 400, { error: 'Invalid device' });
+        const code = circleCode(store.circles);
+        store.circles[code] = { name: name.trim(), createdAt: new Date().toISOString(), members: { [device]: { name: String(member || 'Founder').slice(0, 40), weeks: {}, items: 0 } } };
+        await store.persistCircles();
+        return json(res, 201, { code, name: store.circles[code].name });
+      }
+
+      const circleMatch = p.match(/^\/api\/circles\/([A-Z0-9]{6})(\/progress)?$/);
+      if (circleMatch) {
+        const code = circleMatch[1];
+        const circle = store.circles[code];
+        if (!circle) return json(res, 404, { error: 'No circle with that code' });
+        if (!circleMatch[2] && req.method === 'GET') {
+          const week = url.searchParams.get('week') ?? '';
+          return json(res, 200, circleView(circle, code, week, url.searchParams.get('device') ?? ''));
+        }
+        if (circleMatch[2] && req.method === 'POST') {
+          const { device, name, week, xp, items } = JSON.parse((await readBody(req, 10_000)) || '{}');
+          if (typeof device !== 'string' || !device || device.length > 80) return json(res, 400, { error: 'Invalid device' });
+          if (typeof name !== 'string' || !name.trim() || name.length > 40) return json(res, 400, { error: 'Invalid name' });
+          if (typeof week !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return json(res, 400, { error: 'Invalid week' });
+          const xpN = Number(xp);
+          if (!Number.isFinite(xpN) || xpN < 0 || xpN > 50_000) return json(res, 400, { error: 'Invalid xp' });
+          if (!circle.members[device] && Object.keys(circle.members).length >= 200) return json(res, 409, { error: 'Circle is full (200 members)' });
+          const m = circle.members[device] ?? { name: name.trim(), weeks: {}, items: 0 };
+          m.name = name.trim();
+          m.weeks = { ...m.weeks, [week]: Math.round(xpN) };
+          // keep only the 8 most recent weeks
+          m.weeks = Object.fromEntries(Object.entries(m.weeks).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 8));
+          m.items = Math.max(0, Math.min(100_000, Math.round(Number(items) || 0)));
+          m.updatedAt = new Date().toISOString();
+          circle.members[device] = m;
+          await store.persistCircles();
+          return json(res, 200, circleView(circle, code, week, device));
+        }
       }
 
       if (p === '/api/moderation' && req.method === 'GET') {

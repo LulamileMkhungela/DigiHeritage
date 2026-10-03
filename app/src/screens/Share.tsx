@@ -3,14 +3,20 @@ import { useApp } from '../state/store';
 import { go } from '../router';
 import type { ArchiveItem } from '../types';
 import { KIND_INFO } from '../components/meta';
-import { ACCESS_INFO, PackError, canLeaveDevice, createPack, mergePack, parsePack, type MergeResult, type PackFile } from '../lib/pack';
+import { ACCESS_INFO, PackError, acceptableGifts, canLeaveDevice, createPack, mergePack, mergeRequests, mergeRoots, parsePack, type MergeResult, type PackFile } from '../lib/pack';
 import { shareOrDownload } from '../lib/share';
-import { serverAvailable, syncCandidates, syncNow, type SyncSummary } from '../lib/sync';
-import { XP } from '../lib/progress';
-import { formatBytes } from '../lib/ids';
+import { serverAvailable, syncCandidates, syncNow, syncRequests, type SyncSummary } from '../lib/sync';
+import { XP, bump, todayCount } from '../lib/progress';
+import { SHOP } from '../lib/engage';
+import { db } from '../lib/db';
+import { formatBytes, uid } from '../lib/ids';
 
 export default function Share() {
-  const { items, profile, saveItems, saveItem, award, toast, lastPull, setLastPull, online } = useApp();
+  const { items, profile, progress, saveItems, saveItem, award, update, toast, lastPull, setLastPull, online, requests, saveRequests, roots, saveRoots } = useApp();
+  const [includeRequests, setIncludeRequests] = useState(true);
+  const [includeRoots, setIncludeRoots] = useState(false);
+  const [giftTo, setGiftTo] = useState('');
+  const [extras, setExtras] = useState<string[]>([]);
   const shareable = useMemo(
     () => items.filter((i) => i.access !== 'restricted').sort((a, b) => Number(b.origin === 'local') - Number(a.origin === 'local') || b.createdAt.localeCompare(a.createdAt)),
     [items],
@@ -44,11 +50,16 @@ export default function Share() {
     if (!profile || !chosen.length) return;
     setBusy(true);
     try {
-      const { pack, excluded } = await createPack(chosen, profile, { allowFamily, note: note.trim() || undefined });
+      const { pack, excluded } = await createPack(chosen, profile, {
+        allowFamily,
+        note: note.trim() || undefined,
+        requests: includeRequests ? requests : undefined,
+        roots: includeRoots ? roots : undefined,
+      });
       if (!pack.items.length) return toast('None of the selected items may be shared.', '🔒');
       const res = await shareOrDownload(pack);
       if (res === 'cancelled') return;
-      award(XP.shareOut, res === 'shared' ? 'Pack shared' : 'Pack saved', (p) => ({ ...p, counters: { ...p.counters, sharedPacks: p.counters.sharedPacks + 1 } }));
+      award(XP.shareOut, res === 'shared' ? 'Pack shared' : 'Pack saved', (p) => bump({ ...p, counters: { ...p.counters, sharedPacks: p.counters.sharedPacks + 1 } }, 'share'));
       if (excluded.length) toast(`${excluded.length} private item(s) were left out.`, '🔒');
     } finally {
       setBusy(false);
@@ -58,12 +69,30 @@ export default function Share() {
   const onFile = async (f?: File) => {
     setImportError(undefined);
     setImportResult(undefined);
+    setExtras([]);
     setIncoming(undefined);
     if (!f) return;
     try {
       setIncoming(parsePack(await f.text()));
     } catch (e) {
       setImportError(e instanceof PackError ? e.message : 'Could not read this file.');
+    }
+  };
+
+  const sendGift = async () => {
+    if (!profile) return;
+    if (progress.beads < SHOP.giftFreeze) return toast(`A gift costs ${SHOP.giftFreeze} beads`, '📿');
+    setBusy(true);
+    try {
+      const gift = { id: uid('gift'), kind: 'freeze' as const, from: profile.name, device: profile.deviceId, to: giftTo.trim() || undefined, createdAt: new Date().toISOString() };
+      const { pack } = await createPack([], profile, { gifts: [gift], note: `🎁 A streak freeze from ${profile.name}`, requests: includeRequests ? requests : undefined });
+      const res = await shareOrDownload(pack);
+      if (res === 'cancelled') return;
+      update((p) => bump({ ...p, beads: p.beads - SHOP.giftFreeze }, 'gift'));
+      toast('Gift sent — Ubuntu!', '🎁');
+      setGiftTo('');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -74,6 +103,28 @@ export default function Share() {
       const res = await mergePack(incoming, new Map(items.map((i) => [i.id, i])), profile);
       await saveItems([...res.added, ...res.updated]);
       setImportResult(res);
+      const notes: string[] = [];
+      if (incoming.requests?.length) {
+        const r = mergeRequests(requests, incoming.requests, 'peer');
+        if (r.added) await saveRequests(r.list);
+        notes.push(`📣 ${r.added} new community request(s)`);
+      }
+      if (incoming.roots?.length) {
+        const r = mergeRoots(roots, incoming.roots);
+        await saveRoots(r.list);
+        notes.push(`🌳 family tree merged (${r.added} new people)`);
+      }
+      const gifts = acceptableGifts(incoming.gifts, profile, progress.giftsReceived ?? []);
+      if (gifts.length) {
+        update((p) => ({
+          ...p,
+          freezes: Math.min(SHOP.maxFreezes, p.freezes + gifts.length),
+          beads: p.beads + Math.max(0, p.freezes + gifts.length - SHOP.maxFreezes) * SHOP.freeze,
+          giftsReceived: [...(p.giftsReceived ?? []), ...gifts.map((g) => g.id)],
+        }));
+        notes.push(`🎁 ${gifts.map((g) => g.from).join(', ')} gifted you a streak freeze!`);
+      } else if (incoming.gifts?.length) notes.push('🎁 This gift was already received or isn’t for you.');
+      setExtras(notes);
       if (res.added.length)
         award(res.added.length * XP.importItem, `${res.added.length} items received`, (p) => ({ ...p, counters: { ...p.counters, importedItems: p.counters.importedItems + res.added.length } }));
       setIncoming(undefined);
@@ -89,6 +140,13 @@ export default function Share() {
     try {
       const res = await syncNow(items, profile, lastPull, (it: ArchiveItem) => saveItem(it));
       await setLastPull(res.pulledAt);
+      try {
+        const rq = await syncRequests(requests, await db.get<string>('lastRequestsPull'));
+        await saveRequests(rq.list);
+        await db.set('lastRequestsPull', rq.serverTime);
+      } catch {
+        /* requests are best-effort */
+      }
       setSyncResult(res);
       if (res.uploaded || res.downloaded)
         award(XP.sync, 'Synced with community', (p) => ({ ...p, counters: { ...p.counters, synced: p.counters.synced + res.uploaded } }));
@@ -146,10 +204,42 @@ export default function Share() {
               </label>
             )}
             {blocked.length > 0 && <p className="small warn">{blocked.length} item(s) will be left out because of their access level.</p>}
+            {requests.length > 0 && (
+              <label className="check small">
+                <input type="checkbox" checked={includeRequests} onChange={(e) => setIncludeRequests(e.target.checked)} />
+                <span>Include {requests.length} community request(s) so others can answer them</span>
+              </label>
+            )}
+            {allowFamily && roots.length > 0 && (
+              <label className="check small">
+                <input type="checkbox" checked={includeRoots} onChange={(e) => setIncludeRoots(e.target.checked)} />
+                <span>Include our family tree ({roots.length} people)</span>
+              </label>
+            )}
             <input className="input" placeholder="Add a note (optional), e.g. “Gogo’s songs for the cousins”" value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} />
             <button className="btn primary big" disabled={!chosen.length || busy} onClick={send}>📲 Create pack & share</button>
           </>
         )}
+      </section>
+
+      {/* ---------------- GIFT */}
+      <section className="card">
+        <h2>🎁 Gift a streak freeze</h2>
+        <p className="small muted">Protect a friend’s streak — Ubuntu style. The gift travels as a tiny pack (Bluetooth, Quick Share, WhatsApp…). Costs {SHOP.giftFreeze} beads; you have {progress.beads}.</p>
+        <div className="row gap">
+          <input className="input grow" placeholder="Friend’s name (optional — leave blank for anyone)" value={giftTo} onChange={(e) => setGiftTo(e.target.value)} maxLength={40} />
+          <button className="btn primary" disabled={busy || progress.beads < SHOP.giftFreeze || todayCount(progress, 'gift') >= 1} onClick={sendGift}>Send gift</button>
+        </div>
+        {todayCount(progress, 'gift') >= 1 && <p className="small muted">One gift per day — send another tomorrow.</p>}
+      </section>
+
+      <section className="card action-card" onClick={() => go('circles')} role="button">
+        <span className="big-emoji">⭕</span>
+        <div className="grow">
+          <h3>Circles</h3>
+          <p className="muted small">Weekly leaderboards & shared goals for your class or family</p>
+        </div>
+        <span className="chev">›</span>
       </section>
 
       {/* ---------------- RECEIVE */}
@@ -170,6 +260,9 @@ export default function Share() {
             <ul className="small">
               {incoming.items.slice(0, 8).map((i) => <li key={i.id}>{KIND_INFO[i.kind]?.emoji} {i.title}</li>)}
               {incoming.items.length > 8 && <li>…and {incoming.items.length - 8} more</li>}
+              {incoming.requests?.length ? <li>📣 {incoming.requests.length} community request(s)</li> : null}
+              {incoming.gifts?.length ? <li>🎁 a gift from {incoming.gifts[0].from}</li> : null}
+              {incoming.roots?.length ? <li>🌳 a family tree ({incoming.roots.length} people)</li> : null}
             </ul>
             <button className="btn primary" disabled={busy} onClick={doImport}>Import to my archive</button>
           </div>
@@ -178,6 +271,7 @@ export default function Share() {
           <div className="result">
             <p>✅ {importResult.added.length} new · 🔁 {importResult.updated.length} updated · {importResult.duplicates} already had</p>
             {importResult.rejected.map((r) => <p key={r.title} className="small warn">✖ {r.title}: {r.reason}</p>)}
+            {extras.map((x) => <p key={x} className="small">{x}</p>)}
           </div>
         )}
       </section>

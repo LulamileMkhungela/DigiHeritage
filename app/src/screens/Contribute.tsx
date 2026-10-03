@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { DECKS, DECK_BY_ID } from '../content/interview';
+import { compressImage } from '../lib/image';
 import { useApp } from '../state/store';
 import { back, go } from '../router';
 import type { Access, ArchiveItem, ItemKind, LangCode } from '../types';
@@ -8,7 +10,7 @@ import { KIND_INFO } from '../components/meta';
 import { ACCESS_INFO } from '../lib/pack';
 import { recordingSupported, useRecorder } from '../lib/audio';
 import { formatDuration, uid } from '../lib/ids';
-import { XP } from '../lib/progress';
+import { XP, bump } from '../lib/progress';
 
 const PROMPTS: Partial<Record<ItemKind, string[]>> = {
   'oral-history': [
@@ -36,20 +38,39 @@ async function audioDuration(blob: Blob): Promise<number> {
   });
 }
 
-export default function Contribute({ kind: initialKind, phraseId }: { kind?: ItemKind; phraseId?: string }) {
-  const { profile, saveItem, award, toast } = useApp();
+interface Props {
+  kind?: ItemKind;
+  phraseId?: string;
+  requestId?: string;
+  personId?: string;
+  interview?: boolean;
+}
+
+const REQUEST_KIND: Record<string, ItemKind> = { word: 'pronunciation', phrase: 'pronunciation', story: 'folklore', song: 'song' };
+
+export default function Contribute({ kind: initialKind, phraseId, requestId, personId, interview: interviewInit }: Props) {
+  const { profile, saveItem, award, toast, requests, roots, saveRoots } = useApp();
   const phrase = phraseId ? PHRASE_BY_ID[phraseId] : undefined;
-  const [kind, setKind] = useState<ItemKind | undefined>(phrase ? 'pronunciation' : initialKind);
+  const request = requestId ? requests.find((r) => r.id === requestId) : undefined;
+  const person = personId ? roots.find((p) => p.id === personId) : undefined;
+  const [kind, setKind] = useState<ItemKind | undefined>(phrase ? 'pronunciation' : request ? REQUEST_KIND[request.kind] : initialKind ?? (person ? 'oral-history' : undefined));
+  const [interview, setInterview] = useState(!!interviewInit);
+  const [deckId, setDeckId] = useState(DECKS[0].id);
+  const [qIdx, setQIdx] = useState(0);
+  const [customQ, setCustomQ] = useState('');
+  const [chapters, setChapters] = useState<{ t: number; label: string }[]>([]);
+  const [image, setImage] = useState<{ blob: Blob; mime: string; url: string }>();
   const rec = useRecorder();
   const [uploaded, setUploaded] = useState<{ blob: Blob; mime: string; durationSec: number; url: string }>();
 
-  const [title, setTitle] = useState(phrase ? `${phrase.text} — ${phrase.english}` : '');
-  const [lang, setLang] = useState<LangCode>(phrase?.lang ?? profile?.homeLang ?? 'zu');
+  const [title, setTitle] = useState(phrase ? `${phrase.text} — ${phrase.english}` : person ? `About ${person.name}` : '');
+  const [lang, setLang] = useState<LangCode>(phrase?.lang ?? request?.lang ?? profile?.homeLang ?? 'zu');
   const [speaker, setSpeaker] = useState(phrase ? profile?.name ?? '' : '');
   const [region, setRegion] = useState('');
   const [description, setDescription] = useState('');
   const [transcript, setTranscript] = useState(phrase?.text ?? '');
   const [translation, setTranslation] = useState(phrase?.english ?? '');
+  const [description0] = useState(request ? `Answer to community request: “${request.prompt}”` : '');
   const [ingredients, setIngredients] = useState('');
   const [steps, setSteps] = useState('');
   const [tags, setTags] = useState('');
@@ -66,6 +87,11 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
         <section className="card">
           <h1>What would you like to preserve?</h1>
           <div className="kind-grid">
+            <button className="kind" onClick={() => { setKind('oral-history'); setInterview(true); }}>
+              <span className="big-emoji">🎤</span>
+              <b>Interview an elder</b>
+              <span className="small muted">Guided question decks. Each question becomes a chapter listeners can jump to.</span>
+            </button>
             {(Object.keys(KIND_INFO) as ItemKind[]).filter((k) => k !== 'pronunciation').map((k) => (
               <button key={k} className="kind" onClick={() => setKind(k)}>
                 <span className="big-emoji">{KIND_INFO[k].emoji}</span>
@@ -83,7 +109,32 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
   const audio = rec.recording ?? uploaded;
   const needsAudio = kind === 'pronunciation';
   const isRecipe = kind === 'recipe';
-  const canSave = title.trim() && consent && (!needsAudio || audio) && rec.state !== 'recording' && rec.state !== 'paused';
+  const isPicture = kind === 'picture';
+  const deck = DECK_BY_ID[deckId];
+  const questions = customQ.trim() ? [...deck.questions, customQ.trim()] : deck.questions;
+  const canSave = title.trim() && consent && (!needsAudio || audio) && (!isPicture || image) && rec.state !== 'recording' && rec.state !== 'paused';
+
+  const startRec = async () => {
+    setChapters(interview ? [{ t: 0, label: questions[qIdx] }] : []);
+    await rec.start();
+  };
+
+  const nextQuestion = () => {
+    const n = Math.min(questions.length - 1, qIdx + 1);
+    if (n === qIdx) return;
+    setQIdx(n);
+    if (rec.state === 'recording' || rec.state === 'paused') setChapters((c) => [...c, { t: Math.round(rec.elapsed * 10) / 10, label: questions[n] }]);
+  };
+
+  const onImage = async (f?: File) => {
+    if (!f) return;
+    try {
+      const out = await compressImage(f);
+      setImage({ blob: out.blob, mime: out.mime, url: URL.createObjectURL(out.blob) });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not use that image.', '⚠️');
+    }
+  };
 
   const onFile = async (f?: File) => {
     if (!f) return;
@@ -101,7 +152,7 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
       kind,
       title: title.trim(),
       lang,
-      description: description.trim(),
+      description: [description0, description.trim()].filter(Boolean).join('\n\n'),
       transcript: transcript.trim() || undefined,
       translation: translation.trim() || undefined,
       recipe: isRecipe
@@ -116,22 +167,36 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
       verification: 'unverified',
       endorsements: 0,
       audio: audio ? { mime: audio.mime, durationSec: audio.durationSec, blob: audio.blob } : undefined,
+      image: image ? { mime: image.mime, blob: image.blob } : undefined,
+      chapters: rec.recording && chapters.length > 1 ? chapters : undefined,
+      requestId: request?.id,
+      personId: person?.id,
       createdAt: now,
       updatedAt: now,
       provenance: [{ at: now, event: 'created', by: profile.name, device: profile.deviceId }],
       origin: 'local',
     };
     await saveItem(item);
+    if (person) await saveRoots(roots.map((p) => (p.id === person.id ? { ...p, itemIds: [...p.itemIds, item.id] } : p)));
+    const bounty = request && request.device !== profile.deviceId ? request.bounty : 0;
     const xp = kind === 'pronunciation' ? XP.pronunciation : kind === 'recipe' ? XP.recipe : audio ? XP.recording : XP.recipe;
-    award(xp, 'Heritage preserved', (p) => ({
-      ...p,
-      counters: {
-        ...p.counters,
-        recordings: p.counters.recordings + (audio && kind !== 'pronunciation' ? 1 : 0),
-        recipes: p.counters.recipes + (isRecipe ? 1 : 0),
-      },
-    }));
-    go(phrase ? `phrasebook/${phrase.lang}` : `item/${item.id}`);
+    award(xp, request ? 'Request answered' : 'Heritage preserved', (p) => {
+      let next = bump(p, kind === 'pronunciation' && !request ? 'pron' : 'record');
+      if (item.chapters) next = bump(next, 'interview', item.chapters.length);
+      if (request) next = bump(next, 'ask');
+      return {
+        ...next,
+        beads: next.beads + bounty,
+        counters: {
+          ...next.counters,
+          recordings: next.counters.recordings + (audio && kind !== 'pronunciation' ? 1 : 0),
+          recipes: next.counters.recipes + (isRecipe ? 1 : 0),
+          answers: (next.counters.answers ?? 0) + (request ? 1 : 0),
+        },
+      };
+    });
+    if (bounty) toast(`+${bounty} beads bounty`, '📿');
+    go(phrase ? `phrasebook/${phrase.lang}` : person ? `roots/${person.id}` : `item/${item.id}`);
   };
 
   return (
@@ -141,12 +206,65 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
         <p className="eyebrow">New {KIND_INFO[kind].label.toLowerCase()}</p>
         <h1>{KIND_INFO[kind].emoji} {phrase ? `Say “${phrase.text}”` : KIND_INFO[kind].prompt}</h1>
         {phrase?.note && <p className="small note">{phrase.note}</p>}
+        {request && <p className="note">📣 Answering: <b>{request.prompt}</b>{request.context ? ` — ${request.context}` : ''} <span className="muted small">(asked by {request.requestedBy})</span></p>}
+        {person && <p className="note">🌳 This will be linked to <b>{person.name}</b> in your family tree.</p>}
+        {kind === 'oral-history' && !interview && <button className="btn ghost self-start" onClick={() => setInterview(true)}>🎤 Use Interview Mode (guided questions + chapters)</button>}
       </section>
+
+      {isPicture && (
+        <section className="card">
+          <h3>📷 Photo</h3>
+          {image ? (
+            <div className="stack-sm">
+              <img src={image.url} alt="Your photo" className="photo-preview" />
+              <span className="small muted">{(image.blob.size / 1024).toFixed(0)} KB after compression</span>
+              <button className="btn ghost self-start" onClick={() => setImage(undefined)}>↺ Choose another photo</button>
+            </div>
+          ) : (
+            <label className="btn primary big file-btn">
+              📸 Take or choose a photo
+              <input type="file" accept="image/*" capture="environment" onChange={(e) => onImage(e.target.files?.[0])} hidden />
+            </label>
+          )}
+          <p className="small muted">Name what is in the photo in your language below, and record how it is said. Photos are compressed on your phone so they travel easily in packs.</p>
+        </section>
+      )}
+
+      {interview && (
+        <section className="card interview">
+          <div className="row between">
+            <h3>🎤 Interview Mode</h3>
+            <button className="btn ghost small" onClick={() => setInterview(false)}>Turn off</button>
+          </div>
+          <div className="chip-row">
+            {DECKS.map((d) => (
+              <button key={d.id} className={`chip ${d.id === deckId ? 'on' : ''}`} onClick={() => { setDeckId(d.id); setQIdx(0); }} disabled={rec.state === 'recording' || rec.state === 'paused'}>
+                {d.emoji} {d.title}
+              </button>
+            ))}
+          </div>
+          <p className="eyebrow">Question {qIdx + 1} of {questions.length}</p>
+          <p className="interview-q">{questions[qIdx]}</p>
+          <div className="row gap">
+            <button className="btn" onClick={() => setQIdx(Math.max(0, qIdx - 1))} disabled={qIdx === 0 || rec.state === 'recording' || rec.state === 'paused'}>‹ Previous</button>
+            <button className="btn primary" onClick={nextQuestion} disabled={qIdx >= questions.length - 1}>Next question ›</button>
+          </div>
+          <input className="input" value={customQ} onChange={(e) => setCustomQ(e.target.value)} placeholder="Add your own question (optional)" />
+          <p className="small muted">Start recording below. Each time you tap “Next question” while recording, a chapter marker is saved — listeners can jump straight to each answer.</p>
+          {chapters.length > 0 && (
+            <ol className="small chapters-live">
+              {chapters.map((c) => <li key={c.t}>{formatDuration(c.t)} — {c.label}</li>)}
+            </ol>
+          )}
+        </section>
+      )}
 
       {/* ---- Consent first: it is the foundation of ethical archiving */}
       <section className="card consent">
         <h3>🤝 Consent</h3>
-        {kind === 'pronunciation' ? (
+        {isPicture ? (
+          <p className="small">Only photograph objects, places, plants or animals — or people who agreed. Avoid sacred objects or ceremonies unless the knowledge holder approves.</p>
+        ) : kind === 'pronunciation' ? (
           <p className="small">You are recording your own voice. It will help other learners hear the phrase spoken by a real person.</p>
         ) : (
           <>
@@ -161,7 +279,7 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
         )}
         <label className="check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>{kind === 'pronunciation' ? 'I agree to share my voice recording.' : 'The speaker understands and has agreed to this recording and its access level.'}</span>
+          <span>{isPicture ? 'I took this photo (or have permission) and anyone identifiable in it agreed.' : kind === 'pronunciation' ? 'I agree to share my voice recording.' : 'The speaker understands and has agreed to this recording and its access level.'}</span>
         </label>
       </section>
 
@@ -174,7 +292,7 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
             <div className={`rec-dot ${rec.state === 'recording' ? 'live' : ''}`} style={{ ['--lvl' as string]: rec.level }} />
             <div className="rec-time">{formatDuration(rec.elapsed)}</div>
             <div className="row gap center">
-              {(rec.state === 'idle' || rec.state === 'error') && <button className="btn primary big" onClick={rec.start}>● Start recording</button>}
+              {(rec.state === 'idle' || rec.state === 'error') && <button className="btn primary big" onClick={startRec}>● Start recording</button>}
               {rec.state === 'recording' && (<><button className="btn" onClick={rec.pause}>❚❚ Pause</button><button className="btn danger" onClick={rec.stop}>■ Stop</button></>)}
               {rec.state === 'paused' && (<><button className="btn" onClick={rec.resume}>● Resume</button><button className="btn danger" onClick={rec.stop}>■ Stop</button></>)}
             </div>
@@ -186,7 +304,7 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
             <audio controls src={audio.url} className="player" />
             <div className="row between">
               <span className="small muted">{formatDuration(audio.durationSec)} · {(audio.blob.size / 1024).toFixed(0)} KB</span>
-              <button className="btn ghost" onClick={() => { rec.reset(); setUploaded(undefined); }}>↺ Record again</button>
+              <button className="btn ghost" onClick={() => { rec.reset(); setUploaded(undefined); setChapters([]); setQIdx(0); }}>↺ Record again</button>
             </div>
           </div>
         )}
@@ -195,7 +313,7 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
             or attach an audio file <input type="file" accept="audio/*" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
         )}
-        {PROMPTS[kind] && (
+        {PROMPTS[kind] && !interview && (
           <details className="prompts">
             <summary>Interview prompts</summary>
             <ul className="small">{PROMPTS[kind]!.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -206,10 +324,10 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
       {/* ---- Details */}
       <section className="card form">
         <h3>📝 Details</h3>
-        <label>Title<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isRecipe ? 'e.g. Gogo’s umngqusho' : 'e.g. How my grandfather came to Soweto'} /></label>
+        <label>{isPicture ? 'Word in your language' : 'Title'}<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isPicture ? 'e.g. imbiza (clay pot)' : isRecipe ? 'e.g. Gogo’s umngqusho' : 'e.g. How my grandfather came to Soweto'} /></label>
         <div className="grid2">
           <label>Language
-            <select className="input" value={lang} onChange={(e) => setLang(e.target.value as LangCode)} disabled={!!phrase}>
+            <select className="input" value={lang} onChange={(e) => setLang(e.target.value as LangCode)} disabled={!!phrase || !!request}>
               {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
           </label>
@@ -230,8 +348,8 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
         )}
         {!isRecipe && (
           <>
-            <label>Transcript / words <span className="muted small">(in the original language)</span><textarea className="input" rows={3} value={transcript} onChange={(e) => setTranscript(e.target.value)} /></label>
-            <label>Translation <span className="muted small">(optional)</span><textarea className="input" rows={2} value={translation} onChange={(e) => setTranslation(e.target.value)} /></label>
+            {!isPicture && <label>Transcript / words <span className="muted small">(in the original language)</span><textarea className="input" rows={3} value={transcript} onChange={(e) => setTranscript(e.target.value)} /></label>}
+            <label>{isPicture ? 'Meaning in English' : 'Translation'} <span className="muted small">(optional)</span><textarea className="input" rows={2} value={translation} onChange={(e) => setTranslation(e.target.value)} /></label>
           </>
         )}
         <label>Tags <span className="muted small">(comma separated)</span><input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="wedding, harvest, initiation-free" /></label>
@@ -255,7 +373,7 @@ export default function Contribute({ kind: initialKind, phraseId }: { kind?: Ite
       </section>
 
       <button className="btn primary big" disabled={!canSave || saving} onClick={save}>
-        {saving ? 'Saving…' : !consent ? 'Confirm consent to save' : needsAudio && !audio ? 'Record first' : 'Save to archive'}
+        {saving ? 'Saving…' : !consent ? 'Confirm consent to save' : needsAudio && !audio ? 'Record first' : isPicture && !image ? 'Add a photo first' : 'Save to archive'}
       </button>
     </div>
   );

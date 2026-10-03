@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state/store';
 import { back, go } from '../router';
 import type { Access } from '../types';
@@ -7,15 +7,19 @@ import { PHRASE_BY_ID } from '../content/phrases';
 import { KIND_INFO, VERIFICATION_INFO } from '../components/meta';
 import { ACCESS_INFO, canLeaveDevice, createPack } from '../lib/pack';
 import { shareOrDownload } from '../lib/share';
-import { XP } from '../lib/progress';
+import { XP, bump } from '../lib/progress';
 import { formatDuration } from '../lib/ids';
 
 export default function ItemDetail({ id }: { id: string }) {
-  const { items, profile, saveItem, removeItem, award, toast } = useApp();
+  const { items, profile, saveItem, removeItem, award, toast, requests, roots } = useApp();
   const item = items.find((i) => i.id === id);
   const [endorsed, setEndorsed] = useState(false);
+  const [time, setTime] = useState(0);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const audioUrl = useMemo(() => (item?.audio?.blob ? URL.createObjectURL(item.audio.blob) : undefined), [item?.audio?.blob]);
+  const imageUrl = useMemo(() => (item?.image?.blob ? URL.createObjectURL(item.image.blob) : undefined), [item?.image?.blob]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
 
   if (!item || !profile) return <div className="card center"><p>Item not found.</p><button className="btn" onClick={() => go('archive')}>Archive</button></div>;
 
@@ -55,7 +59,7 @@ export default function ItemDetail({ id }: { id: string }) {
     const { pack, excluded } = await createPack([item], profile, { allowFamily });
     if (excluded.length) return toast('This item’s access level does not allow sharing.', '🔒');
     const res = await shareOrDownload(pack);
-    if (res !== 'cancelled') award(XP.shareOut, 'Shared', (p) => ({ ...p, counters: { ...p.counters, sharedPacks: p.counters.sharedPacks + 1 } }));
+    if (res !== 'cancelled') award(XP.shareOut, 'Shared', (p) => bump({ ...p, counters: { ...p.counters, sharedPacks: p.counters.sharedPacks + 1 } }, 'share'));
   };
 
   const del = async () => {
@@ -66,6 +70,16 @@ export default function ItemDetail({ id }: { id: string }) {
 
   const lang = LANG_BY_CODE[item.lang];
   const phrase = item.phraseId ? PHRASE_BY_ID[item.phraseId] : undefined;
+  const request = item.requestId ? requests.find((r) => r.id === item.requestId) : undefined;
+  const person = item.personId ? roots.find((p) => p.id === item.personId) : undefined;
+  const chapters = item.chapters ?? [];
+  const currentChapter = chapters.reduce((acc, c, i) => (time >= c.t ? i : acc), -1);
+  const seek = (t: number) => {
+    const a = audioRef.current;
+    if (!a) return;
+    a.currentTime = t;
+    void a.play().catch(() => undefined);
+  };
 
   return (
     <div className="stack">
@@ -78,12 +92,30 @@ export default function ItemDetail({ id }: { id: string }) {
           <span className="tag">{VERIFICATION_INFO[item.verification].emoji} {VERIFICATION_INFO[item.verification].label}</span>
           {item.endorsements > 0 && <span className="tag">👍 {item.endorsements}</span>}
         </div>
+        {imageUrl && <img src={imageUrl} alt={item.title} className="photo-full" />}
         {audioUrl && (
           <div className="stack-sm">
-            <audio controls src={audioUrl} className="player" />
+            <audio ref={audioRef} controls src={audioUrl} className="player" onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />
             <span className="small muted">{formatDuration(item.audio!.durationSec)}</span>
           </div>
         )}
+        {chapters.length > 0 && (
+          <div className="chapters">
+            <h3>Chapters</h3>
+            <ol>
+              {chapters.map((c, i) => (
+                <li key={i}>
+                  <button className={`chapter ${i === currentChapter ? 'on' : ''}`} onClick={() => seek(c.t)} disabled={!audioUrl}>
+                    <span className="mono small">{formatDuration(c.t)}</span>
+                    <span>{c.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {request && <p className="note">📣 Answers the request: <b>{request.prompt}</b> <button className="link" onClick={() => go('requests')}>See requests</button></p>}
+        {person && <p className="note">🌳 About <button className="link" onClick={() => go(`roots/${person.id}`)}>{person.name}</button> in your family tree</p>}
         {phrase && <p>Pronunciation of <b>{phrase.text}</b> ({phrase.english}).</p>}
         {item.description && <p className="pre">{item.description}</p>}
         {item.recipe && (
@@ -109,6 +141,7 @@ export default function ItemDetail({ id }: { id: string }) {
         <h3>Actions</h3>
         <div className="row gap wrap">
           {canLeaveDevice(item.access, 'peer', true) && <button className="btn primary" onClick={shareOne}>📲 Share offline</button>}
+          {item.kind === 'pronunciation' && item.audio && <button className="btn" onClick={() => go(`play/echo?item=${encodeURIComponent(item.id)}`)}>🎧 Practise with Echo</button>}
           {!mine && <button className="btn" onClick={endorse} disabled={endorsed}>👍 {endorsed ? 'Endorsed' : 'This is accurate'}</button>}
           {profile.custodian && item.verification !== 'custodian-verified' && <button className="btn" onClick={verify}>🛡️ Verify as custodian</button>}
           <button className="btn danger ghost" onClick={del}>🗑 Delete</button>

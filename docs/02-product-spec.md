@@ -51,13 +51,36 @@ Contribution is worth more XP than consumption. Recording an elder (+50) is wort
 | Profile | Weekly chart, impact stats, backup, erase-all | ✅ |
 | PWA | Installable, offline app shell, persistent storage request | ✅ |
 
+### Phase 2: daily engagement (built in this repo)
+
+See [doc 10](10-innovation-features.md) for the research, the competitor matrix and the bead economy.
+
+| Area | Feature | Status |
+|---|---|---|
+| Habit | Daily quests (XP + learn + heritage), reward chest, streak freezes (earned with beads), streak repair, milestones | ✅ |
+| Play | Igama daily word puzzle (6 languages, share grid, stats) | ✅ |
+| Play | Scripted conversations (4 SA scenarios × 6 languages) | ✅ |
+| Play | Echo pronunciation coach (on-device MFCC + DTW, pitch contour, click guide) | ✅ |
+| Play | Drum Circle rhythm game (12 levels) | ✅ |
+| Play | Picture words + Picture Match (community photos, offline) | ✅ |
+| Play | Family Game Night pass-and-play (2–6 players) | ✅ |
+| Preserve | Interview Mode (5 question sets, chapter markers) | ✅ |
+| Community | Ask the community: requests with bead bounties, synced and shared by P2P | ✅ |
+| Community | Learning circles with a cooperative weekly goal (server) | ✅ |
+| Community | Gift a streak freeze by `.dhpack` | ✅ |
+| Family | Family roots tree, family-only by design | ✅ |
+| Culture | Heritage calendar with recording prompts and an `.ics` daily reminder | ✅ |
+| Identity | Bead avatar editor with colour meanings, shop | ✅ |
+| Reflection | My Week / all-time recap, shared as an image | ✅ |
+
 ### Next (v1.0)
 
 - **Native Android wrapper** (Capacitor) with Google Nearby Connections for one-tap P2P and background transfer ([architecture §5](03-technical-architecture.md#5-peer-to-peer-sharing))
 - **Community language packs**: turn verified pronunciation and phrase contributions into new lessons for Xitsonga, siSwati, Tshivenḓa, isiNdebele and SASL (video)
-- **Heritage Reporter challenges**: weekly themes ("Ask an elder about their first job"), class leaderboards, and a Heritage Month (September) campaign
+- **Heritage Reporter challenges**: weekly themes and a Heritage Month (September) campaign, building on Phase 2's interview mode, circles and calendar
 - **Teacher mode**: class codes, assignments, CAPS mapping, progress export
-- **Music module**: call-and-response singing practice from community song recordings, and rhythm games built from recorded drum patterns
+- **Music module**: call-and-response singing practice from community song recordings. Drum Circle patterns sampled from recorded drums instead of synthesised ones
+- **Echo calibration** on pilot native/learner pairs, with an optional WavLM feature upgrade
 - **AI assist** (opt-in, online): draft transcripts via SA-language ASR, translation suggestions, flagging for moderators
 - **Custodian council tools**: role assignment, review queue, TK-label style notices
 - Localised UI in all 11 spoken languages

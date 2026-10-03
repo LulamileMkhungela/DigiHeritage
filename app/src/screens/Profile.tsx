@@ -5,9 +5,11 @@ import { BADGES, LEVELS, displayStreak, levelFor } from '../lib/progress';
 import { createPack } from '../lib/pack';
 import { shareOrDownload } from '../lib/share';
 import type { LangCode } from '../types';
+import { go } from '../router';
+import BeadAvatar from '../components/BeadAvatar';
 
 export default function Profile() {
-  const { profile, progress, items, saveProfile, resetAll, toast } = useApp();
+  const { profile, progress, items, saveProfile, resetAll, toast, roots, requests } = useApp();
   const [name, setName] = useState(profile?.name ?? '');
   if (!profile) return null;
   const lvl = levelFor(progress.xp);
@@ -25,7 +27,7 @@ export default function Profile() {
   const maxXp = Math.max(profile.dailyGoal, ...days.map((d) => d.xp));
 
   const backup = async () => {
-    const { pack, excluded } = await createPack(items.filter((i) => i.origin !== 'seed'), profile, { allowFamily: true, note: 'Personal backup' });
+    const { pack, excluded } = await createPack(items.filter((i) => i.origin !== 'seed'), profile, { allowFamily: true, note: 'Personal backup', roots, requests });
     await shareOrDownload(pack);
     if (excluded.length) toast(`${excluded.length} restricted item(s) are never exported.`, '🔒');
   };
@@ -33,7 +35,7 @@ export default function Profile() {
   return (
     <div className="stack">
       <section className="card profile-head">
-        <div className="avatar">{lvl.emoji}</div>
+        <button className="avatar bead" onClick={() => go('shop')} title="Edit your beadwork avatar"><BeadAvatar grid={progress.avatar} size={64} /></button>
         <div className="grow">
           <input className="input name-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && saveProfile({ ...profile, name: name.trim() })} aria-label="Your name" />
           <p className="muted small">{lvl.name} · {progress.xp} XP · 🔥 {displayStreak(progress)} (best {progress.bestStreak})</p>
@@ -41,6 +43,13 @@ export default function Profile() {
           {lvl.next && <p className="small muted">{lvl.next.min - progress.xp} XP to {lvl.next.emoji} {lvl.next.name}</p>}
         </div>
       </section>
+
+      <div className="quick-grid">
+        <button className="quick" onClick={() => go('shop')}><span>📿</span>{progress.beads} beads · shop</button>
+        <button className="quick" onClick={() => go('wrapped')}><span>🎞️</span>Weekly recap</button>
+        <button className="quick" onClick={() => go('calendar')}><span>🗓️</span>Heritage calendar</button>
+        <button className="quick" onClick={() => go('roots')}><span>🌳</span>Family Roots</button>
+      </div>
 
       <section className="card">
         <h3>This week</h3>

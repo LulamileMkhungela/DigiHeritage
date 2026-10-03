@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ArchiveItem, Profile, Progress } from '../types';
+import type { ArchiveItem, Circle, CommunityRequest, Person, Profile, Progress } from '../types';
 import { db } from '../lib/db';
 import { BADGES, awardXp, emptyProgress, evaluateBadges } from '../lib/progress';
+import { claimMilestones } from '../lib/engage';
 import { SEED_ITEMS } from '../content/seedArchive';
 
 export interface Toast {
@@ -18,6 +19,14 @@ interface AppState {
   lastPull?: string;
   online: boolean;
   toasts: Toast[];
+  requests: CommunityRequest[];
+  roots: Person[];
+  circles: Circle[];
+  saveRequests: (list: CommunityRequest[]) => Promise<void>;
+  saveRoots: (list: Person[]) => Promise<void>;
+  saveCircles: (list: Circle[]) => Promise<void>;
+  /** Change progress without awarding XP (beads, shop, game state…). */
+  update: (mutate: (p: Progress) => Progress) => void;
   saveProfile: (p: Profile) => Promise<void>;
   /** Award XP, optionally mutating progress first (counters, completions…). */
   award: (xp: number, reason?: string, mutate?: (p: Progress) => Progress) => void;
@@ -39,6 +48,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lastPull, setLastPullState] = useState<string>();
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [requests, setRequests] = useState<CommunityRequest[]>([]);
+  const [roots, setRoots] = useState<Person[]>([]);
+  const [circles, setCircles] = useState<Circle[]>([]);
   const toastId = useRef(0);
   const progressRef = useRef(progress);
   const itemsRef = useRef(items);
@@ -54,18 +66,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ---- load
   useEffect(() => {
     (async () => {
-      const [p, pr, lp, seeded] = await Promise.all([
+      const [p, pr, lp, seeded, rq, rt, cc] = await Promise.all([
         db.get<Profile>('profile'),
         db.get<Progress>('progress'),
         db.get<string>('lastPull'),
         db.get<boolean>('seeded'),
+        db.get<CommunityRequest[]>('requests'),
+        db.get<Person[]>('roots'),
+        db.get<Circle[]>('circles'),
       ]);
+      setRequests(rq ?? []);
+      setRoots(rt ?? []);
+      setCircles(cc ?? []);
       if (!seeded) {
         for (const s of SEED_ITEMS) await db.putItem(s);
         await db.set('seeded', true);
       }
       setProfile(p);
-      if (pr) setProgress({ ...emptyProgress(), ...pr, counters: { ...emptyProgress().counters, ...pr.counters } });
+      if (pr) {
+        const merged = { ...emptyProgress(), ...pr, counters: { ...emptyProgress().counters, ...pr.counters } };
+        progressRef.current = merged;
+        setProgress(merged);
+      }
       setLastPullState(lp);
       setItems(await db.allItems());
       setReady(true);
@@ -108,12 +130,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (xp: number, reason?: string, mutate?: (p: Progress) => Progress) => {
       let next = progressRef.current;
       if (mutate) next = mutate(next);
-      if (xp > 0) next = awardXp(next, xp);
+      if (xp > 0) {
+        next = awardXp(next, xp);
+        const { progress: withMilestones, reached } = claimMilestones(next);
+        next = withMilestones;
+        for (const m of reached) toast(`${m.days}-day streak! ${m.title}: +${m.beads} beads & a streak freeze`, '🔥');
+      }
       commitProgress(next);
       if (xp > 0 && reason) toast(`+${xp} XP · ${reason}`, '✨');
     },
     [commitProgress, toast],
   );
+
+  const update = useCallback((mutate: (p: Progress) => Progress) => commitProgress(mutate(progressRef.current)), [commitProgress]);
+
+  const saveRequests = useCallback(async (list: CommunityRequest[]) => {
+    await db.set('requests', list);
+    setRequests(list);
+  }, []);
+  const saveRoots = useCallback(async (list: Person[]) => {
+    await db.set('roots', list);
+    setRoots(list);
+  }, []);
+  const saveCircles = useCallback(async (list: Circle[]) => {
+    await db.set('circles', list);
+    setCircles(list);
+  }, []);
 
   const saveItems = useCallback(
     async (list: ArchiveItem[]) => {
@@ -146,8 +188,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(
-    () => ({ ready, profile, progress, items, lastPull, online, toasts, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll }),
-    [ready, profile, progress, items, lastPull, online, toasts, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll],
+    () => ({ ready, profile, progress, items, lastPull, online, toasts, requests, roots, circles, saveRequests, saveRoots, saveCircles, update, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll }),
+    [ready, profile, progress, items, lastPull, online, toasts, requests, roots, circles, saveRequests, saveRoots, saveCircles, update, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
