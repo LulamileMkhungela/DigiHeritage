@@ -1,0 +1,262 @@
+import { useState } from 'react';
+import { useApp } from '../state/store';
+import { back, go } from '../router';
+import type { Access, ArchiveItem, ItemKind, LangCode } from '../types';
+import { LANGUAGES } from '../content/languages';
+import { PHRASE_BY_ID } from '../content/phrases';
+import { KIND_INFO } from '../components/meta';
+import { ACCESS_INFO } from '../lib/pack';
+import { recordingSupported, useRecorder } from '../lib/audio';
+import { formatDuration, uid } from '../lib/ids';
+import { XP } from '../lib/progress';
+
+const PROMPTS: Partial<Record<ItemKind, string[]>> = {
+  'oral-history': [
+    'Where and when were you born? What was the place like?',
+    'What games did you play as a child?',
+    'What did your grandparents teach you?',
+    'How has life in this community changed?',
+    'What do you want young people to remember?',
+  ],
+  recipe: ['Who taught you to cook this?', 'When is it cooked — everyday or special occasions?', 'What is the secret that recipes leave out?'],
+  folklore: ['Who told you this story, and when?', 'Is there a song or a refrain that goes with it?', 'What lesson does it teach?'],
+  song: ['When is this song sung?', 'What do the words mean?', 'Who leads and who responds?'],
+  proverb: ['When would someone say this?', 'Is there a story behind it?'],
+};
+
+const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape', 'Outside South Africa'];
+
+async function audioDuration(blob: Blob): Promise<number> {
+  return new Promise((resolve) => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => resolve(Number.isFinite(a.duration) ? a.duration : 0);
+    a.onerror = () => resolve(0);
+    a.src = URL.createObjectURL(blob);
+  });
+}
+
+export default function Contribute({ kind: initialKind, phraseId }: { kind?: ItemKind; phraseId?: string }) {
+  const { profile, saveItem, award, toast } = useApp();
+  const phrase = phraseId ? PHRASE_BY_ID[phraseId] : undefined;
+  const [kind, setKind] = useState<ItemKind | undefined>(phrase ? 'pronunciation' : initialKind);
+  const rec = useRecorder();
+  const [uploaded, setUploaded] = useState<{ blob: Blob; mime: string; durationSec: number; url: string }>();
+
+  const [title, setTitle] = useState(phrase ? `${phrase.text} — ${phrase.english}` : '');
+  const [lang, setLang] = useState<LangCode>(phrase?.lang ?? profile?.homeLang ?? 'zu');
+  const [speaker, setSpeaker] = useState(phrase ? profile?.name ?? '' : '');
+  const [region, setRegion] = useState('');
+  const [description, setDescription] = useState('');
+  const [transcript, setTranscript] = useState(phrase?.text ?? '');
+  const [translation, setTranslation] = useState(phrase?.english ?? '');
+  const [ingredients, setIngredients] = useState('');
+  const [steps, setSteps] = useState('');
+  const [tags, setTags] = useState('');
+  const [access, setAccess] = useState<Access>(phrase ? 'public' : 'community');
+  const [consent, setConsent] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  if (!profile) return null;
+
+  if (!kind) {
+    return (
+      <div className="stack">
+        <button className="btn ghost self-start" onClick={() => back('archive')}>‹ Back</button>
+        <section className="card">
+          <h1>What would you like to preserve?</h1>
+          <div className="kind-grid">
+            {(Object.keys(KIND_INFO) as ItemKind[]).filter((k) => k !== 'pronunciation').map((k) => (
+              <button key={k} className="kind" onClick={() => setKind(k)}>
+                <span className="big-emoji">{KIND_INFO[k].emoji}</span>
+                <b>{KIND_INFO[k].label}</b>
+                <span className="small muted">{KIND_INFO[k].prompt}</span>
+              </button>
+            ))}
+          </div>
+          <p className="muted small">To record how a word is said, open the Phrasebook in Learn and tap 🎙️ next to a phrase.</p>
+        </section>
+      </div>
+    );
+  }
+
+  const audio = rec.recording ?? uploaded;
+  const needsAudio = kind === 'pronunciation';
+  const isRecipe = kind === 'recipe';
+  const canSave = title.trim() && consent && (!needsAudio || audio) && rec.state !== 'recording' && rec.state !== 'paused';
+
+  const onFile = async (f?: File) => {
+    if (!f) return;
+    if (f.size > 40 * 1024 * 1024) return toast('That file is too large (max 40 MB).', '⚠️');
+    const durationSec = await audioDuration(f);
+    setUploaded({ blob: f, mime: f.type || 'audio/mpeg', durationSec, url: URL.createObjectURL(f) });
+  };
+
+  const save = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    const now = new Date().toISOString();
+    const item: ArchiveItem = {
+      id: uid('item'),
+      kind,
+      title: title.trim(),
+      lang,
+      description: description.trim(),
+      transcript: transcript.trim() || undefined,
+      translation: translation.trim() || undefined,
+      recipe: isRecipe
+        ? { ingredients: ingredients.split('\n').map((s) => s.trim()).filter(Boolean), steps: steps.split('\n').map((s) => s.trim()).filter(Boolean) }
+        : undefined,
+      phraseId: phrase?.id,
+      speaker: speaker.trim(),
+      region,
+      tags: tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean),
+      access,
+      consent: { speakerConsented: consent, recordedBy: profile.name, date: now },
+      verification: 'unverified',
+      endorsements: 0,
+      audio: audio ? { mime: audio.mime, durationSec: audio.durationSec, blob: audio.blob } : undefined,
+      createdAt: now,
+      updatedAt: now,
+      provenance: [{ at: now, event: 'created', by: profile.name, device: profile.deviceId }],
+      origin: 'local',
+    };
+    await saveItem(item);
+    const xp = kind === 'pronunciation' ? XP.pronunciation : kind === 'recipe' ? XP.recipe : audio ? XP.recording : XP.recipe;
+    award(xp, 'Heritage preserved', (p) => ({
+      ...p,
+      counters: {
+        ...p.counters,
+        recordings: p.counters.recordings + (audio && kind !== 'pronunciation' ? 1 : 0),
+        recipes: p.counters.recipes + (isRecipe ? 1 : 0),
+      },
+    }));
+    go(phrase ? `phrasebook/${phrase.lang}` : `item/${item.id}`);
+  };
+
+  return (
+    <div className="stack">
+      <button className="btn ghost self-start" onClick={() => back('archive')}>‹ Back</button>
+      <section className="card">
+        <p className="eyebrow">New {KIND_INFO[kind].label.toLowerCase()}</p>
+        <h1>{KIND_INFO[kind].emoji} {phrase ? `Say “${phrase.text}”` : KIND_INFO[kind].prompt}</h1>
+        {phrase?.note && <p className="small note">{phrase.note}</p>}
+      </section>
+
+      {/* ---- Consent first: it is the foundation of ethical archiving */}
+      <section className="card consent">
+        <h3>🤝 Consent</h3>
+        {kind === 'pronunciation' ? (
+          <p className="small">You are recording your own voice. It will help other learners hear the phrase spoken by a real person.</p>
+        ) : (
+          <>
+            <p className="small">Before recording someone, explain in their language:</p>
+            <ul className="small">
+              <li>what you are recording and why,</li>
+              <li>who will be able to hear it (see “Who can access this?” below),</li>
+              <li>that they can say no, stop at any time, or ask you to delete it later.</li>
+            </ul>
+            <p className="small muted">Tip: start the recording with the speaker saying their name, the date, and that they agree to be recorded.</p>
+          </>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <span>{kind === 'pronunciation' ? 'I agree to share my voice recording.' : 'The speaker understands and has agreed to this recording and its access level.'}</span>
+        </label>
+      </section>
+
+      {/* ---- Recorder */}
+      <section className="card recorder">
+        <h3>🎙️ Recording {needsAudio ? '' : <span className="muted small">(optional)</span>}</h3>
+        {!recordingSupported() && <p className="small warn">This browser can’t record audio. You can attach a recording made with your phone’s voice recorder instead.</p>}
+        {recordingSupported() && !audio && (
+          <div className="rec-ui">
+            <div className={`rec-dot ${rec.state === 'recording' ? 'live' : ''}`} style={{ ['--lvl' as string]: rec.level }} />
+            <div className="rec-time">{formatDuration(rec.elapsed)}</div>
+            <div className="row gap center">
+              {(rec.state === 'idle' || rec.state === 'error') && <button className="btn primary big" onClick={rec.start}>● Start recording</button>}
+              {rec.state === 'recording' && (<><button className="btn" onClick={rec.pause}>❚❚ Pause</button><button className="btn danger" onClick={rec.stop}>■ Stop</button></>)}
+              {rec.state === 'paused' && (<><button className="btn" onClick={rec.resume}>● Resume</button><button className="btn danger" onClick={rec.stop}>■ Stop</button></>)}
+            </div>
+            {rec.error && <p className="small warn">Microphone error: {rec.error}. Check permissions, or attach a file below.</p>}
+          </div>
+        )}
+        {audio && (
+          <div className="stack-sm">
+            <audio controls src={audio.url} className="player" />
+            <div className="row between">
+              <span className="small muted">{formatDuration(audio.durationSec)} · {(audio.blob.size / 1024).toFixed(0)} KB</span>
+              <button className="btn ghost" onClick={() => { rec.reset(); setUploaded(undefined); }}>↺ Record again</button>
+            </div>
+          </div>
+        )}
+        {!audio && (
+          <label className="file small">
+            or attach an audio file <input type="file" accept="audio/*" onChange={(e) => onFile(e.target.files?.[0])} />
+          </label>
+        )}
+        {PROMPTS[kind] && (
+          <details className="prompts">
+            <summary>Interview prompts</summary>
+            <ul className="small">{PROMPTS[kind]!.map((p) => <li key={p}>{p}</li>)}</ul>
+          </details>
+        )}
+      </section>
+
+      {/* ---- Details */}
+      <section className="card form">
+        <h3>📝 Details</h3>
+        <label>Title<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isRecipe ? 'e.g. Gogo’s umngqusho' : 'e.g. How my grandfather came to Soweto'} /></label>
+        <div className="grid2">
+          <label>Language
+            <select className="input" value={lang} onChange={(e) => setLang(e.target.value as LangCode)} disabled={!!phrase}>
+              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+            </select>
+          </label>
+          <label>Region
+            <select className="input" value={region} onChange={(e) => setRegion(e.target.value)}>
+              <option value="">—</option>
+              {PROVINCES.map((p) => <option key={p}>{p}</option>)}
+            </select>
+          </label>
+        </div>
+        <label>Speaker / knowledge holder<input className="input" value={speaker} onChange={(e) => setSpeaker(e.target.value)} placeholder="Name (or “Anonymous”)" /></label>
+        {!phrase && <label>Description<textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Context: who, where, when, why it matters" /></label>}
+        {isRecipe && (
+          <>
+            <label>Ingredients <span className="muted small">(one per line)</span><textarea className="input" rows={4} value={ingredients} onChange={(e) => setIngredients(e.target.value)} /></label>
+            <label>Method <span className="muted small">(one step per line)</span><textarea className="input" rows={5} value={steps} onChange={(e) => setSteps(e.target.value)} /></label>
+          </>
+        )}
+        {!isRecipe && (
+          <>
+            <label>Transcript / words <span className="muted small">(in the original language)</span><textarea className="input" rows={3} value={transcript} onChange={(e) => setTranscript(e.target.value)} /></label>
+            <label>Translation <span className="muted small">(optional)</span><textarea className="input" rows={2} value={translation} onChange={(e) => setTranslation(e.target.value)} /></label>
+          </>
+        )}
+        <label>Tags <span className="muted small">(comma separated)</span><input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="wedding, harvest, initiation-free" /></label>
+      </section>
+
+      {/* ---- Access */}
+      <section className="card">
+        <h3>🔐 Who can access this?</h3>
+        <div className="access-list">
+          {(Object.keys(ACCESS_INFO) as Access[]).map((a) => (
+            <label key={a} className={`access ${access === a ? 'on' : ''}`}>
+              <input type="radio" name="access" checked={access === a} onChange={() => setAccess(a)} />
+              <span className="grow">
+                <b>{ACCESS_INFO[a].emoji} {ACCESS_INFO[a].label}</b>
+                <span className="small muted block">{ACCESS_INFO[a].help}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="small muted">Some knowledge (e.g. initiation, sacred rituals, healing practices) is not for everyone. When in doubt, ask the knowledge holder and choose a more private level — you can open it up later.</p>
+      </section>
+
+      <button className="btn primary big" disabled={!canSave || saving} onClick={save}>
+        {saving ? 'Saving…' : !consent ? 'Confirm consent to save' : needsAudio && !audio ? 'Record first' : 'Save to archive'}
+      </button>
+    </div>
+  );
+}

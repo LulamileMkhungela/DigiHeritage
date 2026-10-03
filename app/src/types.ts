@@ -1,0 +1,216 @@
+// Core domain types for DigiHeritage.
+
+export type LangCode =
+  | 'zu' // isiZulu
+  | 'xh' // isiXhosa
+  | 'af' // Afrikaans
+  | 'nso' // Sepedi (Sesotho sa Leboa)
+  | 'tn' // Setswana
+  | 'st' // Sesotho
+  | 'ts' // Xitsonga
+  | 'ss' // siSwati
+  | 've' // Tshivenda
+  | 'nr' // isiNdebele
+  | 'en' // English
+  | 'sasl'; // South African Sign Language
+
+export interface Language {
+  code: LangCode;
+  name: string;
+  nativeName: string;
+  family: string;
+  /** Home-language share, Census 2022 (Stats SA). */
+  homePct: number;
+  /** 'starter' = ships with lessons; 'wanted' = community pack needed. */
+  pack: 'starter' | 'wanted';
+  greeting: string;
+  color: string;
+}
+
+/** A concept that is taught across languages (e.g. "thank you"). */
+export interface Concept {
+  id: string;
+  english: string;
+  emoji: string;
+}
+
+export interface Phrase {
+  /** `${lang}:${conceptId}` */
+  id: string;
+  lang: LangCode;
+  conceptId: string;
+  text: string;
+  english: string;
+  note?: string;
+}
+
+export interface Unit {
+  id: string;
+  title: string;
+  emoji: string;
+  description: string;
+  conceptIds: string[];
+  cultureNote: string;
+}
+
+// ---------------------------------------------------------------- Lessons
+
+export type Exercise =
+  | {
+      kind: 'meaning'; // see target phrase, pick English meaning
+      phrase: Phrase;
+      options: string[];
+      answer: string;
+    }
+  | {
+      kind: 'say'; // see English, pick target phrase
+      phrase: Phrase;
+      options: string[];
+      answer: string;
+    }
+  | {
+      kind: 'match'; // tap-to-match pairs
+      pairs: Phrase[];
+    }
+  | {
+      kind: 'listen'; // hear community recording, pick the phrase
+      phrase: Phrase;
+      options: string[];
+      answer: string;
+    };
+
+// ---------------------------------------------------------------- Stories
+
+export interface StoryQuestion {
+  q: string;
+  options: string[];
+  answer: number;
+}
+
+export interface Story {
+  id: string;
+  title: string;
+  origin: string;
+  emoji: string;
+  minutes: number;
+  /** Paragraphs. Words wrapped in [[word|lang|meaning]] become vocab chips. */
+  body: string[];
+  moral: string;
+  questions: StoryQuestion[];
+  source: string;
+}
+
+export interface Proverb {
+  lang: LangCode;
+  text: string;
+  literal: string;
+  meaning: string;
+}
+
+// ---------------------------------------------------------------- Archive
+
+export type ItemKind = 'oral-history' | 'recipe' | 'folklore' | 'song' | 'proverb' | 'pronunciation';
+
+/**
+ * Access levels follow community cultural protocols (inspired by Mukurtu /
+ * Local Contexts TK Labels).
+ *  - public: may be shared peer-to-peer and synced to the community server
+ *  - community: may be shared peer-to-peer, never uploaded to the server
+ *  - family: stays on this device unless the owner explicitly exports it
+ *  - restricted: sacred / initiation / sensitive — never leaves the device
+ */
+export type Access = 'public' | 'community' | 'family' | 'restricted';
+
+export type Verification = 'unverified' | 'community-endorsed' | 'custodian-verified';
+
+export interface Provenance {
+  at: string; // ISO date
+  event: 'created' | 'imported' | 'synced' | 'verified' | 'edited';
+  by: string; // display name
+  device: string; // device id
+  note?: string;
+}
+
+export interface Recipe {
+  ingredients: string[];
+  steps: string[];
+}
+
+export interface ArchiveItem {
+  id: string;
+  kind: ItemKind;
+  title: string;
+  lang: LangCode;
+  description: string;
+  /** Transcript / lyrics / story text in the original language. */
+  transcript?: string;
+  /** English (or other) translation. */
+  translation?: string;
+  recipe?: Recipe;
+  /** For kind = pronunciation: the phrase id this recording belongs to. */
+  phraseId?: string;
+  speaker: string;
+  region: string;
+  tags: string[];
+  access: Access;
+  consent: {
+    speakerConsented: boolean;
+    recordedBy: string;
+    date: string;
+  };
+  verification: Verification;
+  endorsements: number;
+  audio?: { mime: string; durationSec: number; blob: Blob };
+  createdAt: string;
+  updatedAt: string;
+  provenance: Provenance[];
+  origin: 'seed' | 'local' | 'peer' | 'server';
+  syncedAt?: string;
+  checksum?: string;
+}
+
+// ---------------------------------------------------------------- Progress
+
+export interface PhraseStat {
+  box: number; // Leitner box 0..5
+  seen: number;
+  correct: number;
+  lastSeen: string;
+}
+
+export interface Profile {
+  deviceId: string;
+  name: string;
+  homeLang: LangCode;
+  learningLang: LangCode;
+  dailyGoal: number; // XP per day
+  custodian: boolean;
+  createdAt: string;
+}
+
+export interface Progress {
+  xp: number;
+  xpByDay: Record<string, number>; // yyyy-mm-dd -> xp
+  streak: number;
+  bestStreak: number;
+  lastActiveDay?: string;
+  completedUnits: Record<string, number>; // `${lang}:${unitId}` -> times completed
+  completedStories: string[];
+  phraseStats: Record<string, PhraseStat>;
+  badges: Record<string, string>; // badgeId -> earned ISO date
+  counters: {
+    recordings: number;
+    recipes: number;
+    sharedPacks: number;
+    importedItems: number;
+    verifications: number;
+    synced: number;
+  };
+}
+
+export interface Badge {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+}

@@ -1,0 +1,13 @@
+{
+  "name": "digiheritage-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Zero-dependency community archive + sync server for DigiHeritage",
+  "scripts": {
+    "start": "node index.mjs",
+    "dev": "DH_AUTO_APPROVE=1 node --watch index.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
