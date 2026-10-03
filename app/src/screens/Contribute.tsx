@@ -3,7 +3,9 @@ import { DECKS, DECK_BY_ID } from '../content/interview';
 import { compressImage } from '../lib/image';
 import { useApp } from '../state/store';
 import { back, go } from '../router';
-import type { Access, ArchiveItem, ItemKind, LangCode } from '../types';
+import type { Access, ArchiveItem, CategoryId, GameEra, ItemKind, LangCode } from '../types';
+import { CATEGORIES, KIND_CATEGORY } from '../content/categories';
+import { CULTURES } from '../content/cultures';
 import { LANGUAGES } from '../content/languages';
 import { PHRASE_BY_ID } from '../content/phrases';
 import { KIND_INFO } from '../components/meta';
@@ -77,6 +79,15 @@ export default function Contribute({ kind: initialKind, phraseId, requestId, per
   const [access, setAccess] = useState<Access>(phrase ? 'public' : 'community');
   const [consent, setConsent] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [category, setCategory] = useState<CategoryId>(kind ? KIND_CATEGORY[kind] : 'history');
+  const [culture, setCulture] = useState<string>('');
+  const [video, setVideo] = useState<{ blob: Blob; mime: string; durationSec: number; url: string }>();
+  const [doc, setDoc] = useState<{ blob: Blob; mime: string; name: string }>();
+  // Game-specific fields
+  const [gamePlayers, setGamePlayers] = useState('2 players');
+  const [gameEra, setGameEra] = useState<GameEra>('both');
+  const [gameEquipment, setGameEquipment] = useState('');
+  const [gameSteps, setGameSteps] = useState('');
 
   if (!profile) return null;
 
@@ -143,6 +154,20 @@ export default function Contribute({ kind: initialKind, phraseId, requestId, per
     setUploaded({ blob: f, mime: f.type || 'audio/mpeg', durationSec, url: URL.createObjectURL(f) });
   };
 
+  const onVideo = async (f?: File) => {
+    if (!f) return;
+    if (f.size > 25 * 1024 * 1024) return toast('Video too large (max 25 MB).', '⚠️');
+    setVideo({ blob: f, mime: f.type || 'video/webm', durationSec: 0, url: URL.createObjectURL(f) });
+    toast('Video attached', '📹');
+  };
+
+  const onDoc = async (f?: File) => {
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return toast('Document too large (max 10 MB).', '⚠️');
+    setDoc({ blob: f, mime: f.type || 'application/pdf', name: f.name });
+    toast(`Document attached: ${f.name}`, '📄');
+  };
+
   const save = async () => {
     if (!canSave) return;
     setSaving(true);
@@ -168,6 +193,16 @@ export default function Contribute({ kind: initialKind, phraseId, requestId, per
       endorsements: 0,
       audio: audio ? { mime: audio.mime, durationSec: audio.durationSec, blob: audio.blob } : undefined,
       image: image ? { mime: image.mime, blob: image.blob } : undefined,
+      video: video ? { mime: video.mime, durationSec: video.durationSec, blob: video.blob } : undefined,
+      doc: doc ? { mime: doc.mime, name: doc.name, blob: doc.blob } : undefined,
+      category,
+      culture: culture || undefined,
+      game: kind === 'game' ? {
+        players: gamePlayers.trim() || '2 players',
+        era: gameEra,
+        equipment: gameEquipment.split('\n').map((s) => s.trim()).filter(Boolean),
+        steps: gameSteps.split('\n').map((s) => s.trim()).filter(Boolean),
+      } : undefined,
       chapters: rec.recording && chapters.length > 1 ? chapters : undefined,
       requestId: request?.id,
       personId: person?.id,
@@ -321,10 +356,51 @@ export default function Contribute({ kind: initialKind, phraseId, requestId, per
         )}
       </section>
 
+      {/* ---- Video or Document Demonstration (Optional) */}
+      <section className="card">
+        <h3>📹 Video or 📄 Document (optional)</h3>
+        <p className="small muted">Attach a short video demo (e.g. cooking, traditional dancing, game steps) or a family document/recipe card (PDF).</p>
+        <div className="row gap wrap">
+          <label className="file small btn" style={{ cursor: 'pointer' }}>
+            📹 {video ? 'Change video' : 'Attach video (max 25MB)'}
+            <input type="file" accept="video/*" capture="environment" onChange={(e) => onVideo(e.target.files?.[0])} hidden />
+          </label>
+          <label className="file small btn" style={{ cursor: 'pointer' }}>
+            📄 {doc ? doc.name : 'Attach document (PDF/Word)'}
+            <input type="file" accept=".pdf,.doc,.docx,application/pdf" onChange={(e) => onDoc(e.target.files?.[0])} hidden />
+          </label>
+        </div>
+        {video && (
+          <div className="stack-sm" style={{ marginTop: 8 }}>
+            <video controls src={video.url} style={{ maxHeight: 200, borderRadius: 8, background: '#000' }} />
+            <button className="btn ghost small self-start" onClick={() => setVideo(undefined)}>✕ Remove video</button>
+          </div>
+        )}
+        {doc && (
+          <div className="row between center" style={{ marginTop: 8, padding: '8px 12px', background: '#f5f9fc', borderRadius: 8 }}>
+            <span className="small">📄 <b>{doc.name}</b></span>
+            <button className="btn ghost small" onClick={() => setDoc(undefined)}>✕ Remove</button>
+          </div>
+        )}
+      </section>
+
       {/* ---- Details */}
       <section className="card form">
         <h3>📝 Details</h3>
         <label>{isPicture ? 'Word in your language' : 'Title'}<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isPicture ? 'e.g. imbiza (clay pot)' : isRecipe ? 'e.g. Gogo’s umngqusho' : 'e.g. How my grandfather came to Soweto'} /></label>
+        <div className="grid2">
+          <label>Category
+            <select className="input" value={category} onChange={(e) => setCategory(e.target.value as CategoryId)}>
+              {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
+            </select>
+          </label>
+          <label>Culture / People (optional)
+            <select className="input" value={culture} onChange={(e) => setCulture(e.target.value)}>
+              <option value="">—</option>
+              {CULTURES.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+            </select>
+          </label>
+        </div>
         <div className="grid2">
           <label>Language
             <select className="input" value={lang} onChange={(e) => setLang(e.target.value as LangCode)} disabled={!!phrase || !!request}>
@@ -344,6 +420,22 @@ export default function Contribute({ kind: initialKind, phraseId, requestId, per
           <>
             <label>Ingredients <span className="muted small">(one per line)</span><textarea className="input" rows={4} value={ingredients} onChange={(e) => setIngredients(e.target.value)} /></label>
             <label>Method <span className="muted small">(one step per line)</span><textarea className="input" rows={5} value={steps} onChange={(e) => setSteps(e.target.value)} /></label>
+          </>
+        )}
+        {kind === 'game' && (
+          <>
+            <div className="grid2">
+              <label>Players<input className="input" value={gamePlayers} onChange={(e) => setGamePlayers(e.target.value)} placeholder="e.g. 2 players or Teams of 4" /></label>
+              <label>Era
+                <select className="input" value={gameEra} onChange={(e) => setGameEra(e.target.value as GameEra)}>
+                  <option value="both">Both (olden days & today)</option>
+                  <option value="olden">Olden days</option>
+                  <option value="today">Today (street/kasi)</option>
+                </select>
+              </label>
+            </div>
+            <label>Equipment / What you need <span className="muted small">(one item per line)</span><textarea className="input" rows={3} value={gameEquipment} onChange={(e) => setGameEquipment(e.target.value)} placeholder="10 small stones&#10;1 ghoen throwing stone" /></label>
+            <label>How to play <span className="muted small">(step by step, one per line)</span><textarea className="input" rows={5} value={gameSteps} onChange={(e) => setGameSteps(e.target.value)} placeholder="1. Dig a small hole&#10;2. Throw the ghoen..." /></label>
           </>
         )}
         {!isRecipe && (

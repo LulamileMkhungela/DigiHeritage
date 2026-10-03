@@ -73,6 +73,25 @@ See [doc 10](10-innovation-features.md) for the research, the competitor matrix 
 | Identity | Bead avatar editor with colour meanings, shop | ✅ |
 | Reflection | My Week / all-time recap, shared as an image | ✅ |
 
+
+### Phase 3: cultural expansion & living heritage (built in this repo)
+
+See [doc 11](11-cultural-expansion.md) for full research, sources and cultural protocols.
+
+| Area | Feature | Status |
+|---|---|---|
+| Categorization | 11 cultural categories across the archive, Explore, Indaba and search | ✅ |
+| Culture | 11 comprehensive cultural profiles with greetings, values, history, dress, music, food, respect protocols & quizzes | ✅ |
+| Food | The Heritage Kitchen: 14 traditional recipes with dynamic serving scaling (½x, 1x, 1½x, 2x) and ingredient check-off | ✅ |
+| Food | Step-by-step Cook Mode with interactive built-in step timers | ✅ |
+| Media | Video demonstration attachments (WebM/MP4) & Document attachments (PDF) stored on-device and carried in packs | ✅ |
+| Games | 14 indigenous & township games (olden days and today) with steps, rules, and "I played this" tracker | ✅ |
+| Games | Fully playable digital Morabaraba board game (SVG board, AI with 3 levels, 2-player mode, mill detection & flying) | ✅ |
+| Literature | The Heritage Library: 8 public-domain South African works (Sol Plaatje, Olive Schreiner, Honey, Bleek & Lloyd) | ✅ |
+| Literature | Distraction-free Reader: font sizing, Serif/Sans, 4 themes (Sepia, Sand, Night, White), bookmarks, and TOC | ✅ |
+| Community | Indaba Community Q&A: ask questions, post answers, community upvoting, and asker acceptance rewards | ✅ |
+| Creative | The Writers' Studio: compose poetry & memoirs with syllable count, templates and voice recitation | ✅ |
+
 ### Next (v1.0)
 
 - **Native Android wrapper** (Capacitor) with Google Nearby Connections for one-tap P2P and background transfer ([architecture §5](03-technical-architecture.md#5-peer-to-peer-sharing))

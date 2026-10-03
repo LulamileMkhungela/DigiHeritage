@@ -23,12 +23,25 @@ DigiHeritage is an offline-first, installable web app (PWA) with a small communi
 
 Research, competitor matrix and honest limits: [docs/10](docs/10-innovation-features.md).
 
+### 🌍 Living Culture, Food, Games & Literature (Phase 3)
+
+| | |
+|---|---|
+| 🐄 **Playable Morabaraba**: Africa's ancient 12-cow strategy game vs Computer (AI) or 2-player pass-and-play | 🎯 **14 Heritage Games**: rules, setup, and steps for games from olden days (Diketo, Moruba, Kgati...) and today (Umgusha, Three Tins...) |
+| 🍲 **The Heritage Kitchen**: 14 traditional South African recipes with dynamic serving scaling | 👨‍🍳 **Cook Mode**: step-by-step cooking view with interactive built-in step timers |
+| 📚 **The Heritage Library**: public-domain South African literature (Sol Plaatje, Olive Schreiner, Honey folktales, Bleek & Lloyd) | 📖 **The Reader**: adjustable font sizes, Serif/Sans, Sepia/Night themes, bookmarks, and TOC |
+| 🌍 **11 Cultural Profiles**: history, dress, music, food, landmarks, respect protocols & quizzes | 💬 **Indaba Q&A**: community forum to ask questions, share answers, and upvote helpful advice |
+| 📹 **Video & 📄 Document attachments**: attach cooking demos or scanned recipe cards | ✍️ **Writers' Studio**: compose poems and memoirs with syllable counters and voice recitation |
+
+Cultural research, sources, and protocols: [docs/11](docs/11-cultural-expansion.md).
+
+
 ## Quick start
 
 ```bash
 npm run setup     # installs client dependencies (the server has none)
 npm run dev       # sync server on :8787 (demo auto-approve) + app on :5173
-npm test          # 61 automated tests (unit, full UI click-through, device→server→device, server API)
+npm test          # 75 automated tests (unit, full UI click-through, device→server→device, server API)
 ```
 
 Production (one process serves the PWA and API):
@@ -54,6 +67,7 @@ Requirements: Node ≥ 20. Recording audio needs HTTPS or localhost.
 | 08 | [Pilot playbook](docs/08-pilot-playbook.md) | Site selection, launch-day agenda, 8-week teacher guide, local hub setup, troubleshooting |
 | 09 | [Pitch kit](docs/09-pitch.md) | One-pager, 3-minute pitch script, demo script, FAQ |
 | 10 | [Innovation features](docs/10-innovation-features.md) | Competitor research (Duolingo, Wordle/FirstVoices, Woolaroo, Busuu, StoryCorps, Wrapped, DTW research), the feature matrix, bead economy, privacy, and limits |
+| 11 | [Cultural expansion](docs/11-cultural-expansion.md) | Deep research into 11 cultures, 14 heritage games (Morabaraba engine), 14 traditional recipes (Cook Mode), public-domain literature, Indaba Q&A, and video/doc support |
 
 ## Repository layout
 
@@ -61,10 +75,11 @@ Requirements: Node ≥ 20. Recording audio needs HTTPS or localhost.
 app/        React + TypeScript + Vite PWA (offline, IndexedDB, MediaRecorder, Web Share)
   src/content/   languages · phrases & units · stories & proverbs · seed archive
   src/lib/       lessons · progress (XP/streak/Leitner/badges) · pack (P2P) · sync · audio · db
-                 engage (quests/freezes/chest) · puzzle · echo (MFCC+DTW) · rhythm · gamenight · image · roots · calendar · wrapped
+                 engage (quests/freezes/chest) · puzzle · echo (MFCC+DTW) · rhythm · gamenight · image · roots · calendar · wrapped · morabaraba
   src/screens/   Home · Learn · Lesson · Phrasebook · Stories · Archive · Contribute · Item · Share · Profile
                  Play · Puzzle · Conversation · Echo · Drum · Pictures · GameNight · Requests · Roots · Circles · Shop · Calendar · Wrapped
-server/     zero-dependency Node server: sync API, moderation queue, images, community requests, circles, stats, static hosting
+                 Explore · Kitchen · GamesHub · MorabarabaScreen · Library · Reader · Indaba · WriteStudio
+server/     zero-dependency Node server: sync API, moderation queue, images, video/doc attachments, community requests, circles, Indaba Q&A, stats, static hosting
 docs/       the full plan (above)
 scripts/    dev runner
 ```

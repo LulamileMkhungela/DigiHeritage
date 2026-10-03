@@ -109,7 +109,31 @@ export interface Proverb {
 
 // ---------------------------------------------------------------- Archive
 
-export type ItemKind = 'oral-history' | 'recipe' | 'folklore' | 'song' | 'proverb' | 'pronunciation' | 'picture';
+export type ItemKind =
+  | 'oral-history'
+  | 'recipe'
+  | 'folklore'
+  | 'song'
+  | 'proverb'
+  | 'pronunciation'
+  | 'picture'
+  | 'game' // a game people play (olden days or today), with steps
+  | 'poem' // a poem / praise poem written or recited
+  | 'writing'; // an essay, memoir, short story or chapter
+
+/** Heritage categories used to organise the archive (see content/categories.ts). */
+export type CategoryId =
+  | 'food'
+  | 'stories'
+  | 'music'
+  | 'language'
+  | 'games'
+  | 'literature'
+  | 'history'
+  | 'ceremonies'
+  | 'crafts'
+  | 'land'
+  | 'pictures';
 
 /**
  * Access levels follow community cultural protocols (inspired by Mukurtu /
@@ -134,6 +158,20 @@ export interface Provenance {
 export interface Recipe {
   ingredients: string[];
   steps: string[];
+  servings?: number;
+  /** Total minutes, hands-on + cooking. */
+  minutes?: number;
+  /** If this was cooked from a Kitchen recipe ("I cooked it"), its id. */
+  fromRecipe?: string;
+}
+
+export type GameEra = 'olden' | 'today' | 'both';
+
+export interface GameInfo {
+  players: string;
+  equipment: string[];
+  steps: string[];
+  era: GameEra;
 }
 
 export interface ArchiveItem {
@@ -163,6 +201,15 @@ export interface ArchiveItem {
   audio?: { mime: string; durationSec: number; blob: Blob };
   /** Photo (Picture Dictionary). Compressed JPEG on device. */
   image?: { mime: string; blob: Blob };
+  /** Short video (e.g. a cooking demonstration or how a game is played). */
+  video?: { mime: string; durationSec: number; blob: Blob };
+  /** Attached document (PDF), e.g. a handwritten family recipe book scanned. */
+  doc?: { mime: string; name: string; blob: Blob };
+  /** For kind = game. */
+  game?: GameInfo;
+  category?: CategoryId;
+  /** Culture profile id (content/cultures.ts), e.g. 'zulu', 'cape-malay'. */
+  culture?: string;
   /** Interview chapters: seconds offset + the question asked. */
   chapters?: { t: number; label: string }[];
   /** If this item answers a community request. */
@@ -234,7 +281,33 @@ export interface Progress {
     answers?: number;
     gamesPlayed?: number;
     conversations?: number;
+    /** Kitchen recipes cooked through in Cook mode. */
+    cooked?: number;
+    /** Real-world heritage games logged as played (Games tab). */
+    heritageGames?: number;
+    /** Answers posted in the Indaba Q&A. */
+    indabaAnswers?: number;
+    /** Poems / writings published from the Write screen. */
+    writings?: number;
   };
+  /** Library reading state per work id. */
+  reading?: Record<string, ReadingState>;
+  /** Culture profiles opened (Explore). */
+  culturesSeen?: string[];
+  /** Best culture-quiz score out of 10. */
+  bestCultureQuiz?: number;
+  /** Morabaraba wins vs the computer, by level. */
+  morabaraba?: { played: number; wins: Record<'easy' | 'medium' | 'hard', number> };
+}
+
+export interface ReadingState {
+  chapter: number;
+  /** 0..1 scroll progress within the chapter. */
+  pos: number;
+  done: boolean;
+  bookmarks: { chapter: number; pos: number; label: string; at: string }[];
+  chaptersRead: number[];
+  updatedAt: string;
 }
 
 export interface Badge {
@@ -284,4 +357,36 @@ export interface Gift {
 export interface Circle {
   code: string;
   name: string;
+}
+
+// ---------------------------------------------------------------- Indaba (Q&A)
+
+export interface Answer {
+  id: string;
+  questionId: string;
+  body: string;
+  by: string;
+  device: string;
+  createdAt: string;
+  /** Device ids that up-voted (one vote per device, merged as a set). */
+  votes: string[];
+  origin: 'local' | 'peer' | 'server' | 'seed';
+  syncedAt?: string;
+}
+
+export interface Question {
+  id: string;
+  title: string;
+  body?: string;
+  topic: CategoryId;
+  culture?: string;
+  lang?: LangCode;
+  askedBy: string;
+  device: string;
+  createdAt: string;
+  answers: Answer[];
+  /** Answer id the asker marked as most helpful. */
+  acceptedId?: string;
+  origin: 'local' | 'peer' | 'server' | 'seed';
+  syncedAt?: string;
 }

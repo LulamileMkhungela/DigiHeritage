@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ArchiveItem, Circle, CommunityRequest, Person, Profile, Progress } from '../types';
+import type { ArchiveItem, Circle, CommunityRequest, Person, Profile, Progress, Question } from '../types';
 import { db } from '../lib/db';
 import { BADGES, awardXp, emptyProgress, evaluateBadges } from '../lib/progress';
 import { claimMilestones } from '../lib/engage';
 import { SEED_ITEMS } from '../content/seedArchive';
+import { SEED_QUESTIONS } from '../content/indaba';
 
 export interface Toast {
   id: number;
@@ -22,9 +23,11 @@ interface AppState {
   requests: CommunityRequest[];
   roots: Person[];
   circles: Circle[];
+  questions: Question[];
   saveRequests: (list: CommunityRequest[]) => Promise<void>;
   saveRoots: (list: Person[]) => Promise<void>;
   saveCircles: (list: Circle[]) => Promise<void>;
+  saveQuestions: (list: Question[]) => Promise<void>;
   /** Change progress without awarding XP (beads, shop, game state…). */
   update: (mutate: (p: Progress) => Progress) => void;
   saveProfile: (p: Profile) => Promise<void>;
@@ -51,6 +54,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<CommunityRequest[]>([]);
   const [roots, setRoots] = useState<Person[]>([]);
   const [circles, setCircles] = useState<Circle[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
   const toastId = useRef(0);
   const progressRef = useRef(progress);
   const itemsRef = useRef(items);
@@ -66,7 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ---- load
   useEffect(() => {
     (async () => {
-      const [p, pr, lp, seeded, rq, rt, cc] = await Promise.all([
+      const [p, pr, lp, seeded, rq, rt, cc, qs] = await Promise.all([
         db.get<Profile>('profile'),
         db.get<Progress>('progress'),
         db.get<string>('lastPull'),
@@ -74,10 +78,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         db.get<CommunityRequest[]>('requests'),
         db.get<Person[]>('roots'),
         db.get<Circle[]>('circles'),
+        db.get<Question[]>('questions'),
       ]);
       setRequests(rq ?? []);
       setRoots(rt ?? []);
       setCircles(cc ?? []);
+      if (!qs || qs.length === 0) {
+        await db.set('questions', SEED_QUESTIONS);
+        setQuestions(SEED_QUESTIONS);
+      } else {
+        setQuestions(qs);
+      }
       if (!seeded) {
         for (const s of SEED_ITEMS) await db.putItem(s);
         await db.set('seeded', true);
@@ -156,6 +167,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await db.set('circles', list);
     setCircles(list);
   }, []);
+  const saveQuestions = useCallback(async (list: Question[]) => {
+    await db.set('questions', list);
+    setQuestions(list);
+  }, []);
 
   const saveItems = useCallback(
     async (list: ArchiveItem[]) => {
@@ -188,8 +203,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(
-    () => ({ ready, profile, progress, items, lastPull, online, toasts, requests, roots, circles, saveRequests, saveRoots, saveCircles, update, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll }),
-    [ready, profile, progress, items, lastPull, online, toasts, requests, roots, circles, saveRequests, saveRoots, saveCircles, update, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll],
+    () => ({ ready, profile, progress, items, lastPull, online, toasts, requests, roots, circles, questions, saveRequests, saveRoots, saveCircles, saveQuestions, update, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll }),
+    [ready, profile, progress, items, lastPull, online, toasts, requests, roots, circles, questions, saveRequests, saveRoots, saveCircles, saveQuestions, update, saveProfile, award, saveItem, saveItems, removeItem, setLastPull, toast, resetAll],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -33,6 +33,7 @@ export default function Play() {
       <h2 className="section-title">Daily</h2>
       <div className="play-grid">
         <Tile emoji="🔤" title="Igama" sub={`Today’s ${lang.name} word puzzle`} route="play/igama" badge={igama?.done ? (igama.won ? `✓ ${igama.guesses.length}/6` : '✗') : 'New'} />
+        <Tile emoji="🐄" title="Morabaraba" sub="Ancient strategy board game vs CPU or 2P" route="games/morabaraba" badge="Playable" />
         <Tile emoji="🥁" title="Drum Circle" sub={`Echo the drum · best level ${progress.bestDrum ?? 0}`} route="play/drum" badge={todayCount(progress, 'drum') ? `${todayCount(progress, 'drum')} today` : undefined} />
       </div>
 
@@ -42,6 +43,17 @@ export default function Play() {
         <Tile emoji="🎧" title="Echo coach" sub={`Compare your pronunciation · ${refs} reference voice(s)`} route="play/echo" />
         <Tile emoji="🖼️" title="Picture Match" sub={`Picture Dictionary · ${pictures} community photo(s)`} route="play/pictures" />
         <Tile emoji="📖" title="Stories" sub="Folktales with quizzes" route="stories" />
+      </div>
+
+
+      <h2 className="section-title">Living Heritage & Culture</h2>
+      <div className="play-grid">
+        <Tile emoji="🎯" title="Heritage Games" sub="14 games from the olden days & today" route="games" />
+        <Tile emoji="🍲" title="The Kitchen" sub="Traditional recipes with Cook Mode" route="kitchen" />
+        <Tile emoji="📚" title="Library" sub="Novels, poems & public domain books" route="library" />
+        <Tile emoji="🌍" title="Peoples & Cultures" sub="11 cultural profiles & quizzes" route="explore" />
+        <Tile emoji="💬" title="Indaba Q&A" sub="Community questions & answers" route="indaba" />
+        <Tile emoji="✍️" title="Write Studio" sub="Compose poems & memoirs" route="write" />
       </div>
 
       <h2 className="section-title">Together</h2>

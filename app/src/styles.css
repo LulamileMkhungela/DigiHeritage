@@ -475,3 +475,9 @@ textarea.input { resize: vertical; }
   .avatar-editor { grid-template-columns: 1fr; }
   .milestones { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Phase 3: Kitchen, Library Reader, Morabaraba & Indaba */
+.option.correct { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); opacity: 1; }
+.recipe-steps { padding-left: 20px; line-height: 1.6; }
+.recipe-steps li { margin-bottom: 10px; }
+.reader-shell { border-radius: 12px; }

@@ -26,6 +26,15 @@ import Shop from './screens/Shop';
 import Calendar from './screens/Calendar';
 import Wrapped from './screens/Wrapped';
 import BeadAvatar from './components/BeadAvatar';
+import Kitchen from './screens/Kitchen';
+import GamesHub from './screens/GamesHub';
+import MorabarabaScreen from './screens/MorabarabaScreen';
+import Explore from './screens/Explore';
+import Library from './screens/Library';
+import Reader from './screens/Reader';
+import Indaba from './screens/Indaba';
+import WriteStudio from './screens/WriteStudio';
+
 import { levelFor, displayStreak } from './lib/progress';
 
 const TABS = [
@@ -45,9 +54,10 @@ export default function App() {
 
   const [section, ...rest] = route.path;
   const TAB_OF: Record<string, string> = {
-    lesson: 'learn', phrasebook: 'learn', stories: 'learn',
+    lesson: 'learn', phrasebook: 'learn', stories: 'learn', library: 'learn', read: 'learn',
     item: 'archive', contribute: 'archive', requests: 'archive', roots: 'archive',
-    circles: 'play', calendar: '', wrapped: '',
+    kitchen: 'archive', indaba: 'archive', write: 'archive',
+    games: 'play', circles: 'play', calendar: '', wrapped: '', explore: '',
   };
   const tab = section in TAB_OF ? TAB_OF[section] : section ?? '';
   const lvl = levelFor(progress.xp);
@@ -114,6 +124,12 @@ export default function App() {
         case 'gamenight':
           screen = <GameNight />;
           break;
+        case 'morabaraba':
+          screen = <MorabarabaScreen />;
+          break;
+        case 'games':
+          screen = <GamesHub gameId={rest[1]} />;
+          break;
         default:
           screen = <Play />;
       }
@@ -136,6 +152,28 @@ export default function App() {
     case 'wrapped':
       screen = <Wrapped />;
       break;
+    case 'kitchen':
+      screen = <Kitchen recipeId={rest[0]} />;
+      break;
+    case 'games':
+      screen = rest[0] === 'morabaraba' ? <MorabarabaScreen /> : <GamesHub gameId={rest[0]} />;
+      break;
+    case 'explore':
+      screen = <Explore cultureId={rest[0]} />;
+      break;
+    case 'library':
+      screen = <Library />;
+      break;
+    case 'read':
+      screen = <Reader workId={rest[0]} chapterId={rest[1]} />;
+      break;
+    case 'indaba':
+      screen = <Indaba questionId={rest[0]} />;
+      break;
+    case 'write':
+      screen = <WriteStudio />;
+      break;
+
     default:
       screen = <Home />;
   }

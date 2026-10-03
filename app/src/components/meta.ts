@@ -8,6 +8,9 @@ export const KIND_INFO: Record<ItemKind, { label: string; emoji: string; prompt:
   proverb: { label: 'Proverb / saying', emoji: '💬', prompt: 'An idiom, proverb or riddle and what it means.' },
   pronunciation: { label: 'Pronunciation', emoji: '🔊', prompt: 'How a word or phrase is said by a first-language speaker.' },
   picture: { label: 'Picture word', emoji: '📷', prompt: 'Photograph an everyday object and name it in your language (Picture Dictionary).' },
+  game: { label: 'Game', emoji: '🎯', prompt: 'A game played in the olden days or today — with the steps so others can play it.' },
+  poem: { label: 'Poem', emoji: '📜', prompt: 'A poem or praise poem — your own, or one an elder recites (with permission).' },
+  writing: { label: 'Writing', emoji: '✍️', prompt: 'A memoir, essay, short story or chapter about heritage and life.' },
 };
 
 export const VERIFICATION_INFO: Record<Verification, { label: string; emoji: string }> = {

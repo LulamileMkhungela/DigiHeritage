@@ -20,10 +20,14 @@ import { createHash } from 'node:crypto';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BODY = 60 * 1024 * 1024;
-const KINDS = new Set(['oral-history', 'recipe', 'folklore', 'song', 'proverb', 'pronunciation', 'picture']);
+const KINDS = new Set(['oral-history', 'recipe', 'folklore', 'song', 'proverb', 'pronunciation', 'picture', 'game', 'poem', 'writing']);
 const REQUEST_KINDS = new Set(['word', 'phrase', 'story', 'song']);
 const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const MAX_IMAGE_B64 = 3 * 1024 * 1024;
+const VIDEO_EXT = { 'video/webm': 'webm', 'video/mp4': 'mp4', 'video/ogg': 'ogg' };
+const MAX_VIDEO_B64 = 35 * 1024 * 1024;
+const DOC_EXT = { 'application/pdf': 'pdf', 'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'text/plain': 'txt' };
+const MAX_DOC_B64 = 15 * 1024 * 1024;
 const LANGS = new Set(['zu', 'xh', 'af', 'nso', 'tn', 'st', 'ts', 'ss', 've', 'nr', 'en', 'sasl']);
 // Tiny illustrative blocklist — real moderation = trained custodians + ML assist.
 const FLAG_TERMS = ['http://', 'https://', 'buy now', 'casino', 'crypto giveaway'];
@@ -35,15 +39,21 @@ export class Store {
     this.dir = dir;
     this.audioDir = path.join(dir, 'audio');
     this.imageDir = path.join(dir, 'images');
+    this.videoDir = path.join(dir, 'videos');
+    this.docDir = path.join(dir, 'docs');
     this.file = path.join(dir, 'items.json');
     this.requestsFile = path.join(dir, 'requests.json');
     this.circlesFile = path.join(dir, 'circles.json');
+    this.questionsFile = path.join(dir, 'questions.json');
     mkdirSync(this.audioDir, { recursive: true });
     mkdirSync(this.imageDir, { recursive: true });
+    mkdirSync(this.videoDir, { recursive: true });
+    mkdirSync(this.docDir, { recursive: true });
     const load = (f, fallback) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : fallback);
     this.items = load(this.file, []);
     this.requests = load(this.requestsFile, []);
     this.circles = load(this.circlesFile, {});
+    this.questions = load(this.questionsFile, []);
     this.writing = Promise.resolve();
   }
   write(file, data) {
@@ -63,6 +73,9 @@ export class Store {
   }
   persistCircles() {
     return this.write(this.circlesFile, this.circles);
+  }
+  persistQuestions() {
+    return this.write(this.questionsFile, this.questions);
   }
   get(id) {
     return this.items.find((i) => i.id === id);
@@ -110,6 +123,14 @@ export function validate(body) {
     if (typeof body.image.base64 !== 'string' || !IMAGE_EXT[body.image.mime]) return 'Image must be JPEG, PNG or WebP';
     if (body.image.base64.length > MAX_IMAGE_B64) return 'Image too large (max ~2 MB)';
   }
+  if (body.video) {
+    if (typeof body.video.base64 !== 'string' || !VIDEO_EXT[body.video.mime]) return 'Video must be WebM, MP4 or Ogg';
+    if (body.video.base64.length > MAX_VIDEO_B64) return 'Video too large (max ~25 MB)';
+  }
+  if (body.doc) {
+    if (typeof body.doc.base64 !== 'string' || !DOC_EXT[body.doc.mime]) return 'Document must be PDF, Word or Text';
+    if (body.doc.base64.length > MAX_DOC_B64) return 'Document too large (max ~10 MB)';
+  }
   if (body.chapters !== undefined && (!Array.isArray(body.chapters) || body.chapters.length > 100)) return 'Invalid chapters';
   return null;
 }
@@ -147,11 +168,13 @@ export function flagReasons(body) {
 }
 
 function publicView(item) {
-  const { audioFile, imageFile, submittedBy, moderation, ...rest } = item;
+  const { audioFile, imageFile, videoFile, docFile, submittedBy, moderation, ...rest } = item;
   return {
     ...rest,
     audioUrl: audioFile ? `/api/audio/${encodeURIComponent(item.id)}` : undefined,
     imageUrl: imageFile ? `/api/image/${encodeURIComponent(item.id)}` : undefined,
+    videoUrl: videoFile ? `/api/video/${encodeURIComponent(item.id)}` : undefined,
+    docUrl: docFile ? `/api/doc/${encodeURIComponent(item.id)}` : undefined,
   };
 }
 
@@ -199,15 +222,36 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
           imageFile = `${body.id}.${IMAGE_EXT[imageMime]}`;
           await writeFile(path.join(store.imageDir, imageFile), Buffer.from(body.image.base64, 'base64'));
         }
+        let videoFile;
+        let videoMime;
+        if (body.video) {
+          videoMime = body.video.mime;
+          videoFile = `${body.id}.${VIDEO_EXT[videoMime]}`;
+          await writeFile(path.join(store.videoDir, videoFile), Buffer.from(body.video.base64, 'base64'));
+        }
+        let docFile;
+        let docMime;
+        let docName;
+        if (body.doc) {
+          docMime = body.doc.mime;
+          docName = body.doc.name || 'document.pdf';
+          docFile = `${body.id}.${DOC_EXT[docMime]}`;
+          await writeFile(path.join(store.docDir, docFile), Buffer.from(body.doc.base64, 'base64'));
+        }
         const flags = flagReasons(body);
         const status = autoApprove && flags.length === 0 ? 'approved' : 'pending';
-        const { audio, image: _image, ...meta } = body;
+        const { audio, image: _image, video: _video, doc: _doc, ...meta } = body;
         const item = {
           ...meta,
           audioFile,
           audioMime,
           imageFile,
           imageMime,
+          videoFile,
+          videoMime,
+          docFile,
+          docMime,
+          docName,
           audioDurationSec: audio?.durationSec ?? 0,
           status,
           receivedAt: now,
@@ -237,6 +281,107 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
         const file = path.join(store.imageDir, item.imageFile);
         res.writeHead(200, { 'Content-Type': item.imageMime, 'Content-Length': statSync(file).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
         return createReadStream(file).pipe(res);
+      }
+
+      const videoMatch = p.match(/^\/api\/video\/([\w-]+)$/);
+      if (videoMatch && req.method === 'GET') {
+        const item = store.get(videoMatch[1]);
+        if (!item?.videoFile || (item.status !== 'approved' && !isCustodian(req))) return json(res, 404, { error: 'Not found' });
+        const file = path.join(store.videoDir, item.videoFile);
+        res.writeHead(200, { 'Content-Type': item.videoMime, 'Content-Length': statSync(file).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+        return createReadStream(file).pipe(res);
+      }
+
+      const docMatch = p.match(/^\/api\/doc\/([\w-]+)$/);
+      if (docMatch && req.method === 'GET') {
+        const item = store.get(docMatch[1]);
+        if (!item?.docFile || (item.status !== 'approved' && !isCustodian(req))) return json(res, 404, { error: 'Not found' });
+        const file = path.join(store.docDir, item.docFile);
+        const disposition = `inline; filename="${encodeURIComponent(item.docName || 'document.pdf')}"`;
+        res.writeHead(200, { 'Content-Type': item.docMime, 'Content-Length': statSync(file).size, 'Content-Disposition': disposition, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+        return createReadStream(file).pipe(res);
+      }
+
+
+      // ---------------------------------------------------------- Indaba Q&A
+      if (p === '/api/questions' && req.method === 'GET') {
+        const since = url.searchParams.get('since');
+        const list = store.questions
+          .filter((q) => !since || q.createdAt > since)
+          .map(({ device: _d, ...q }) => q);
+        return json(res, 200, { questions: list, serverTime: new Date().toISOString() });
+      }
+
+      if (p === '/api/questions' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 100_000));
+        if (!body || typeof body !== 'object') return json(res, 400, { error: 'Invalid question object' });
+        if (typeof body.id !== 'string' || !body.title || body.title.length > 280) return json(res, 400, { error: 'Invalid question title' });
+        const existing = store.questions.find((q) => q.id === body.id);
+        if (existing) return json(res, 200, { id: existing.id, duplicate: true });
+        const now = new Date().toISOString();
+        const q = {
+          id: body.id,
+          title: String(body.title).trim(),
+          body: body.body ? String(body.body).trim().slice(0, 4000) : undefined,
+          topic: body.topic || 'language',
+          culture: body.culture,
+          lang: body.lang,
+          askedBy: String(body.askedBy || 'Anonymous').slice(0, 60),
+          device: String(body.device || 'unknown').slice(0, 80),
+          createdAt: body.createdAt || now,
+          answers: Array.isArray(body.answers) ? body.answers : [],
+          acceptedId: body.acceptedId,
+          origin: 'server',
+          syncedAt: now,
+        };
+        store.questions.unshift(q);
+        await store.persistQuestions();
+        return json(res, 201, { id: q.id });
+      }
+
+      const qAnsMatch = p.match(/^\/api\/questions\/([\w-]+)\/answers$/);
+      if (qAnsMatch && req.method === 'POST') {
+        const qId = qAnsMatch[1];
+        const q = store.questions.find((x) => x.id === qId);
+        if (!q) return json(res, 404, { error: 'Question not found' });
+        const body = JSON.parse(await readBody(req, 100_000));
+        if (!body || !body.body || String(body.body).trim().length < 3) return json(res, 400, { error: 'Answer body required' });
+        const now = new Date().toISOString();
+        const ans = {
+          id: body.id || `ans-${Date.now().toString(36)}`,
+          questionId: qId,
+          body: String(body.body).trim().slice(0, 4000),
+          by: String(body.by || 'Anonymous').slice(0, 60),
+          device: String(body.device || 'unknown').slice(0, 80),
+          createdAt: body.createdAt || now,
+          votes: Array.isArray(body.votes) ? body.votes : [],
+          origin: 'server',
+          syncedAt: now,
+        };
+        q.answers = q.answers || [];
+        const existingAns = q.answers.find((a) => a.id === ans.id);
+        if (!existingAns) q.answers.push(ans);
+        await store.persistQuestions();
+        return json(res, 201, { id: ans.id });
+      }
+
+      const qVoteMatch = p.match(/^\/api\/questions\/([\w-]+)\/answers\/([\w-]+)\/vote$/);
+      if (qVoteMatch && req.method === 'POST') {
+        const [, qId, ansId] = qVoteMatch;
+        const q = store.questions.find((x) => x.id === qId);
+        if (!q) return json(res, 404, { error: 'Question not found' });
+        const ans = (q.answers || []).find((a) => a.id === ansId);
+        if (!ans) return json(res, 404, { error: 'Answer not found' });
+        const { device } = JSON.parse(await readBody(req, 5000));
+        if (!device) return json(res, 400, { error: 'device required' });
+        ans.votes = ans.votes || [];
+        if (ans.votes.includes(device)) {
+          ans.votes = ans.votes.filter((d) => d !== device);
+        } else {
+          ans.votes.push(device);
+        }
+        await store.persistQuestions();
+        return json(res, 200, { votes: ans.votes.length });
       }
 
       // ---------------------------------------------------------- community requests

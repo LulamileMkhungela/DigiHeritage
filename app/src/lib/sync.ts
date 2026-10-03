@@ -1,4 +1,4 @@
-import type { ArchiveItem, CommunityRequest, Profile } from '../types';
+import type { ArchiveItem, CommunityRequest, Profile, Question } from '../types';
 import { blobToBase64, canLeaveDevice, checksum } from './pack';
 
 /**
@@ -11,12 +11,18 @@ import { blobToBase64, canLeaveDevice, checksum } from './pack';
  * server's moderation queue; only approved items are pulled down by others.
  */
 
-export interface ServerItem extends Omit<ArchiveItem, 'audio' | 'image'> {
+export interface ServerItem extends Omit<ArchiveItem, 'audio' | 'image' | 'video' | 'doc'> {
   imageUrl?: string;
   imageMime?: string;
   audioUrl?: string;
   audioMime?: string;
   audioDurationSec?: number;
+  videoUrl?: string;
+  videoMime?: string;
+  videoDurationSec?: number;
+  docUrl?: string;
+  docMime?: string;
+  docName?: string;
   status: 'pending' | 'approved' | 'rejected';
 }
 
@@ -64,14 +70,18 @@ export async function syncNow(
 
   // ---- push
   for (const item of upload) {
-    const { audio, image, ...rest } = item;
+    const { audio, image, video, doc, ...rest } = item;
     const base64 = audio?.blob ? await blobToBase64(audio.blob) : undefined;
     const imageB64 = image?.blob ? await blobToBase64(image.blob) : undefined;
+    const videoB64 = video?.blob ? await blobToBase64(video.blob) : undefined;
+    const docB64 = doc?.blob ? await blobToBase64(doc.blob) : undefined;
     const body = {
       ...rest,
-      checksum: await checksum(item, base64, imageB64),
+      checksum: await checksum(item, base64, imageB64, videoB64, docB64),
       audio: audio && base64 ? { mime: audio.mime, durationSec: audio.durationSec, base64 } : undefined,
       image: image && imageB64 ? { mime: image.mime, base64: imageB64 } : undefined,
+      video: video && videoB64 ? { mime: video.mime, durationSec: video.durationSec, base64: videoB64 } : undefined,
+      doc: doc && docB64 ? { mime: doc.mime, name: doc.name, base64: docB64 } : undefined,
       submittedBy: { name: profile.name, device: profile.deviceId },
     };
     const res = await fetch('/api/items', {
@@ -108,11 +118,23 @@ export async function syncNow(
       const im = await fetch(r.imageUrl);
       if (im.ok) image = { mime: r.imageMime ?? 'image/jpeg', blob: await im.blob() };
     }
-    const { audioUrl: _u, audioMime: _m, audioDurationSec: _d, status: _s, imageUrl: _iu, imageMime: _im, ...rest } = r;
+    let video: ArchiveItem['video'];
+    if (r.videoUrl) {
+      const v = await fetch(r.videoUrl);
+      if (v.ok) video = { mime: r.videoMime ?? 'video/webm', durationSec: r.videoDurationSec ?? 0, blob: await v.blob() };
+    }
+    let doc: ArchiveItem['doc'];
+    if (r.docUrl) {
+      const d = await fetch(r.docUrl);
+      if (d.ok) doc = { mime: r.docMime ?? 'application/pdf', name: r.docName ?? 'document.pdf', blob: await d.blob() };
+    }
+    const { audioUrl: _u, audioMime: _m, audioDurationSec: _d, status: _s, imageUrl: _iu, imageMime: _im, videoUrl: _vu, videoMime: _vm, videoDurationSec: _vd, docUrl: _du, docMime: _dm, docName: _dn, ...rest } = r;
     await save({
       ...rest,
       audio,
       image,
+      video,
+      doc,
       origin: 'server',
       syncedAt: now,
       provenance: [...(r.provenance ?? []), { at: now, event: 'synced', by: profile.name, device: profile.deviceId, note: 'Downloaded from community archive' }],
@@ -187,4 +209,69 @@ export async function pushCircleProgress(code: string, profile: Profile, week: s
     body: JSON.stringify({ device: profile.deviceId, name: profile.name, week, xp, items }),
   });
   return jsonOrThrow(res);
+}
+
+// ---------------------------------------------------------------- Indaba sync
+
+/** Push unsynced questions & answers, pull new ones from the server. */
+export async function syncQuestions(
+  local: Question[],
+  since: string | undefined,
+): Promise<{ list: Question[]; pushed: number; pulled: number; serverTime: string }> {
+  let pushed = 0;
+  const now = new Date().toISOString();
+  const list = [...local];
+
+  // Push local questions that have not synced yet
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i];
+    if (q.origin === 'local' && !q.syncedAt) {
+      const res = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) });
+      if (res.ok) {
+        list[i] = { ...q, syncedAt: now };
+        pushed++;
+      }
+    }
+    // Push any unsynced answers
+    for (let j = 0; j < (q.answers || []).length; j++) {
+      const a = q.answers[j];
+      if (a.origin === 'local' && !a.syncedAt) {
+        const res = await fetch(`/api/questions/${encodeURIComponent(q.id)}/answers`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(a),
+        });
+        if (res.ok) {
+          q.answers[j] = { ...a, syncedAt: now };
+          pushed++;
+        }
+      }
+    }
+  }
+
+  // Pull remote questions
+  const res = await fetch(`/api/questions${since ? `?since=${encodeURIComponent(since)}` : ''}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Questions download failed (${res.status})`);
+  const data = (await res.json()) as { questions: Question[]; serverTime: string };
+  const map = new Map(list.map((q) => [q.id, q]));
+  let pulled = 0;
+  for (const r of data.questions) {
+    const prev = map.get(r.id);
+    if (!prev) {
+      map.set(r.id, { ...r, origin: 'server', syncedAt: now });
+      pulled++;
+    } else {
+      // Merge answers
+      const ansMap = new Map(prev.answers.map((a) => [a.id, a]));
+      for (const a of r.answers || []) {
+        if (!ansMap.has(a.id)) {
+          ansMap.set(a.id, { ...a, origin: 'server', syncedAt: now });
+          pulled++;
+        }
+      }
+      map.set(r.id, { ...prev, answers: Array.from(ansMap.values()) });
+    }
+  }
+
+  return { list: Array.from(map.values()), pushed, pulled, serverTime: data.serverTime };
 }

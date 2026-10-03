@@ -92,6 +92,14 @@ export default function Home() {
         </button>
       </section>
 
+      <div className="chip-row" style={{ margin: '6px 0 10px' }}>
+        <button className="chip" onClick={() => go('games/morabaraba')}>🐄 Play Morabaraba</button>
+        <button className="chip" onClick={() => go('kitchen')}>🍲 Traditional Food</button>
+        <button className="chip" onClick={() => go('library')}>📚 Books & Poems</button>
+        <button className="chip" onClick={() => go('explore')}>🌍 11 Cultures</button>
+        <button className="chip" onClick={() => go('indaba')}>💬 Indaba Q&A</button>
+      </div>
+
       <div className="grid2">
         <section className="card action-card compact" onClick={() => go('play/igama')} role="button">
           <span className="big-emoji">🔤</span>

@@ -1,4 +1,4 @@
-import type { Access, ArchiveItem, CommunityRequest, Gift, Person, Profile, Verification } from '../types';
+import type { Access, ArchiveItem, CommunityRequest, Gift, Person, Profile, Question, Verification } from '../types';
 
 /**
  * Heritage packs (.dhpack) — the unit of offline, peer-to-peer sharing.
@@ -14,9 +14,11 @@ export const PACK_FORMAT = 'dhpack';
 export const PACK_VERSION = 1;
 export const MAX_PACK_BYTES = 50 * 1024 * 1024;
 
-export interface PackItem extends Omit<ArchiveItem, 'audio' | 'image'> {
+export interface PackItem extends Omit<ArchiveItem, 'audio' | 'image' | 'video' | 'doc'> {
   audio?: { mime: string; durationSec: number; base64: string };
   image?: { mime: string; base64: string };
+  video?: { mime: string; durationSec: number; base64: string };
+  doc?: { mime: string; name: string; base64: string };
 }
 
 export interface PackFile {
@@ -32,6 +34,8 @@ export interface PackFile {
   gifts?: Gift[];
   /** Family tree — only included when the sender opts in to family sharing. */
   roots?: Person[];
+  /** Indaba community Q&A questions & answers. */
+  questions?: Question[];
 }
 
 export type ShareTarget = 'peer' | 'server';
@@ -98,9 +102,13 @@ export async function checksum(
   item: Pick<ArchiveItem, 'id' | 'title' | 'kind' | 'lang' | 'transcript' | 'description'>,
   audioB64?: string,
   imageB64?: string,
+  videoB64?: string,
+  docB64?: string,
 ): Promise<string> {
   const fields: string[] = [item.id, item.title, item.kind, item.lang, item.description, item.transcript ?? '', audioB64 ?? ''];
   if (imageB64) fields.push(imageB64); // appended only when present: old checksums stay valid
+  if (videoB64) fields.push(videoB64);
+  if (docB64) fields.push(docB64);
   const material = JSON.stringify(fields);
   const subtle = globalThis.crypto?.subtle;
   if (subtle) {
@@ -124,6 +132,7 @@ export interface CreatePackOptions {
   requests?: CommunityRequest[];
   gifts?: Gift[];
   roots?: Person[];
+  questions?: Question[];
 }
 
 export async function createPack(
@@ -138,14 +147,25 @@ export async function createPack(
       excluded.push(item);
       continue;
     }
-    const { audio, image, ...rest } = item;
+    const { audio, image, video, doc, ...rest } = item;
     let packAudio: PackItem['audio'];
     if (audio?.blob) {
       packAudio = { mime: audio.mime, durationSec: audio.durationSec, base64: await blobToBase64(audio.blob) };
     }
     let packImage: PackItem['image'];
     if (image?.blob) packImage = { mime: image.mime, base64: await blobToBase64(image.blob) };
-    packItems.push({ ...rest, audio: packAudio, image: packImage, checksum: await checksum(item, packAudio?.base64, packImage?.base64) });
+    let packVideo: PackItem['video'];
+    if (video?.blob) packVideo = { mime: video.mime, durationSec: video.durationSec, base64: await blobToBase64(video.blob) };
+    let packDoc: PackItem['doc'];
+    if (doc?.blob) packDoc = { mime: doc.mime, name: doc.name, base64: await blobToBase64(doc.blob) };
+    packItems.push({
+      ...rest,
+      audio: packAudio,
+      image: packImage,
+      video: packVideo,
+      doc: packDoc,
+      checksum: await checksum(item, packAudio?.base64, packImage?.base64, packVideo?.base64, packDoc?.base64),
+    });
   }
   return {
     pack: {
@@ -158,6 +178,7 @@ export async function createPack(
       ...(opts.requests?.length ? { requests: opts.requests.map((r) => ({ ...r, origin: 'peer' as const, syncedAt: undefined })) } : {}),
       ...(opts.gifts?.length ? { gifts: opts.gifts } : {}),
       ...(opts.allowFamily && opts.roots?.length ? { roots: opts.roots } : {}),
+      ...(opts.questions?.length ? { questions: opts.questions } : {}),
     },
     excluded,
   };
@@ -198,6 +219,7 @@ export function parsePack(text: string): PackFile {
   if (d.requests !== undefined && !Array.isArray(d.requests)) throw new PackError('Pack requests are damaged.');
   if (d.gifts !== undefined && !Array.isArray(d.gifts)) throw new PackError('Pack gifts are damaged.');
   if (d.roots !== undefined && !Array.isArray(d.roots)) throw new PackError('Pack family tree is damaged.');
+  if (d.questions !== undefined && !Array.isArray(d.questions)) throw new PackError('Pack questions are damaged.');
   return d as PackFile;
 }
 
@@ -225,7 +247,7 @@ export async function mergePack(
       continue;
     }
     if (incoming.checksum) {
-      const actual = await checksum(incoming, incoming.audio?.base64, incoming.image?.base64);
+      const actual = await checksum(incoming, incoming.audio?.base64, incoming.image?.base64, incoming.video?.base64, incoming.doc?.base64);
       // Only compare like with like (sha256 vs fnv fallback on old devices).
       if (actual.split(':')[0] === incoming.checksum.split(':')[0] && actual !== incoming.checksum) {
         result.rejected.push({ title: incoming.title, reason: 'Content was altered or damaged in transit.' });
@@ -260,11 +282,13 @@ export async function mergePack(
       continue;
     }
 
-    const { audio, image, ...rest } = incoming;
+    const { audio, image, video, doc, ...rest } = incoming;
     result.added.push({
       ...rest,
       audio: audio ? { mime: audio.mime, durationSec: audio.durationSec, blob: base64ToBlob(audio.base64, audio.mime) } : undefined,
       image: image && /^image\/(jpeg|png|webp)$/.test(image.mime) ? { mime: image.mime, blob: base64ToBlob(image.base64, image.mime) } : undefined,
+      video: video && /^video\/(webm|mp4|ogg)$/.test(video.mime) ? { mime: video.mime, durationSec: video.durationSec, blob: base64ToBlob(video.base64, video.mime) } : undefined,
+      doc: doc && /^(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|text\/plain)$/.test(doc.mime) ? { mime: doc.mime, name: doc.name.slice(0, 100), blob: base64ToBlob(doc.base64, doc.mime) } : undefined,
       origin: 'peer',
       syncedAt: undefined,
       provenance: [...(incoming.provenance ?? []), hop],
@@ -321,6 +345,41 @@ export function mergeRoots(local: Person[], incoming: Person[] = []) {
         notes: prev.notes || p.notes,
         parents: Array.from(new Set([...prev.parents, ...(p.parents ?? [])])),
         itemIds: Array.from(new Set([...prev.itemIds, ...(p.itemIds ?? [])])),
+      });
+    }
+  }
+  return { list: Array.from(map.values()), added };
+}
+
+/** Merge Indaba questions & answers: questions by id, answers by id with vote union. */
+export function mergeQuestions(local: Question[], incoming: Question[] = []): { list: Question[]; added: number } {
+  const map = new Map(local.map((q) => [q.id, q]));
+  let added = 0;
+  for (const q of incoming) {
+    if (!q || typeof q.id !== 'string' || typeof q.title !== 'string') continue;
+    const prev = map.get(q.id);
+    if (!prev) {
+      map.set(q.id, { ...q, answers: q.answers ?? [] });
+      added++;
+    } else {
+      // Merge answers
+      const ansMap = new Map((prev.answers ?? []).map((a) => [a.id, a]));
+      for (const a of q.answers ?? []) {
+        if (!a || typeof a.id !== 'string') continue;
+        const prevA = ansMap.get(a.id);
+        if (!prevA) {
+          ansMap.set(a.id, a);
+        } else {
+          ansMap.set(a.id, {
+            ...prevA,
+            votes: Array.from(new Set([...(prevA.votes ?? []), ...(a.votes ?? [])])),
+          });
+        }
+      }
+      map.set(q.id, {
+        ...prev,
+        acceptedId: prev.acceptedId || q.acceptedId,
+        answers: Array.from(ansMap.values()),
       });
     }
   }
