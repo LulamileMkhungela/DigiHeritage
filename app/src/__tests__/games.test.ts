@@ -122,3 +122,38 @@ describe('family roots', () => {
     expect(removePerson(people, 'dad').find((p) => p.id === 'kid')!.parents).toEqual(['mom']);
   });
 });
+
+describe('South African Indigenous Games & Activities Suite', () => {
+  it('includes all 9 official national codes recognized by DSAC', async () => {
+    const { GAMES } = await import('../content/games');
+    const officialCodes = [
+      'morabaraba',
+      'diketo',
+      'moruba', // Ncuva
+      'kgati',
+      'dibeke',
+      'jukskei',
+      'drie-stokkies',
+      'kho-kho',
+      'iintonga',
+    ];
+
+    for (const code of officialCodes) {
+      const g = GAMES.find((game) => game.id === code);
+      expect(g, `Missing DSAC code: ${code}`).toBeDefined();
+      expect(g?.officialCode).toBe(true);
+      expect(g?.equipment.length).toBeGreaterThanOrEqual(1);
+      expect(g?.steps.length).toBeGreaterThanOrEqual(3);
+      expect(g?.winning).toBeTruthy();
+    }
+  });
+
+  it('provides interactive digital simulator tags for major codes', async () => {
+    const { GAMES } = await import('../content/games');
+    const interactiveIds = ['morabaraba', 'diketo', 'moruba', 'kgati', 'iintonga', 'drie-stokkies', 'three-tins'];
+    for (const id of interactiveIds) {
+      const g = GAMES.find((game) => game.id === id);
+      expect(g?.digital, `Missing digital simulator on ${id}`).toBeDefined();
+    }
+  });
+});

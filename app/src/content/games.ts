@@ -30,7 +30,7 @@ export interface HeritageGame {
   /** One of the official national indigenous games codes (DSAC). */
   officialCode?: boolean;
   /** Playable in the app. */
-  digital?: 'morabaraba';
+  digital?: 'morabaraba' | 'diketo' | 'moruba' | 'kgati' | 'iintonga' | 'drie-stokkies' | 'three-tins';
   sources: { title: string; url: string }[];
 }
 
@@ -93,6 +93,7 @@ export const GAMES: HeritageGame[] = [
     variations: ['Return stones one at a time, then two at a time, and so on.', 'Sing a counting song while you play.'],
     skills: ['Hand–eye coordination', 'Counting', 'Concentration'],
     officialCode: true,
+    digital: 'diketo',
     sources: [DSAC, WIKI],
   },
   {
@@ -120,6 +121,7 @@ export const GAMES: HeritageGame[] = [
     variations: ['Some regions capture two extra holes of the player’s choice.', 'Ludii’s rules record a 4×12 board with 4 seeds per hole.'],
     skills: ['Counting ahead', 'Strategy', 'Memory'],
     officialCode: true,
+    digital: 'moruba',
     sources: [DSAC, { title: 'Moruba — Ludii game database', url: 'https://ludii.games/details.php?keyword=Moruba' }],
   },
   {
@@ -147,6 +149,7 @@ export const GAMES: HeritageGame[] = [
     variations: ['Two jumpers at once.', 'Double rope (“double Dutch”).'],
     skills: ['Rhythm', 'Fitness', 'Teamwork'],
     officialCode: true,
+    digital: 'kgati',
     sources: [DSAC],
   },
   {
@@ -227,6 +230,7 @@ export const GAMES: HeritageGame[] = [
     variations: ['Hop on one leg for an extra challenge.'],
     skills: ['Speed', 'Balance', 'Judging distance'],
     officialCode: true,
+    digital: 'drie-stokkies',
     sources: [DSAC],
   },
   {
@@ -280,6 +284,7 @@ export const GAMES: HeritageGame[] = [
     skills: ['Discipline', 'Respect', 'Reflexes'],
     safety: 'Only ever practise under the supervision of an experienced elder or coach, with protective gear.',
     officialCode: true,
+    digital: 'iintonga',
     sources: [DSAC],
   },
   {
@@ -380,6 +385,7 @@ export const GAMES: HeritageGame[] = [
     variations: ['Seven stones: use seven flat stones instead of tins.'],
     skills: ['Aim', 'Teamwork', 'Speed'],
     safety: 'Use a soft ball and throw below the shoulders.',
+    digital: 'three-tins',
     sources: [WIKI],
   },
   {

@@ -16,7 +16,8 @@ import { CATEGORIES, KIND_CATEGORY, categoryOf } from '../content/categories';
 import { CULTURES, CULTURE_BY_ID } from '../content/cultures';
 import { RECIPES, RECIPE_BY_ID } from '../content/recipes';
 import { GAMES, GAME_BY_ID } from '../content/games';
-import { LIBRARY_WORKS, WORK_BY_ID } from '../content/library';
+import { LIBRARY_WORKS, ALL_LIBRARY_WORKS, MODERN_WORKS, WORK_BY_ID } from '../content/library';
+import { STORIES, STORY_BY_ID } from '../content/stories';
 import { createPack, mergePack, mergeQuestions, parsePack, type PackFile } from '../lib/pack';
 import type { ArchiveItem, Question } from '../types';
 
@@ -205,6 +206,60 @@ describe('Heritage Categories & Content', () => {
     }
     expect(WORK_BY_ID['native-life'].author).toContain('Sol T. Plaatje');
     expect(WORK_BY_ID['african-farm'].author).toContain('Olive Schreiner');
+  });
+
+  it('validates authentic South African folktales, fairytales and intsomi with multi-modal media', () => {
+    expect(STORIES.length).toBeGreaterThanOrEqual(10);
+    // Spot check key indigenous folktales
+    expect(STORY_BY_ID['hlakanyana']).toBeDefined();
+    expect(STORY_BY_ID['tselane-and-dimo']).toBeDefined();
+    expect(STORY_BY_ID['sankatana']).toBeDefined();
+    expect(STORY_BY_ID['mugwena-fundudzi']).toBeDefined();
+    expect(STORY_BY_ID['sikhuluma']).toBeDefined();
+
+    for (const story of STORIES) {
+      expect(story.title).toBeTruthy();
+      expect(story.origin).toBeTruthy();
+      expect(story.body.length).toBeGreaterThan(0);
+      expect(story.moral).toBeTruthy();
+      expect(story.questions.length).toBeGreaterThanOrEqual(1);
+
+      // Verify multi-modal audio narration metadata
+      expect(story.audioNarration).toBeDefined();
+      expect(story.audioNarration?.durationSec).toBeGreaterThan(0);
+
+      // Verify multi-modal video demonstration scenes
+      expect(story.videoDemonstration).toBeDefined();
+      expect(story.videoDemonstration?.scenes.length).toBeGreaterThanOrEqual(2);
+      for (const scene of story.videoDemonstration!.scenes) {
+        expect(scene.title).toBeTruthy();
+        expect(scene.caption || scene.narration).toBeTruthy();
+      }
+    }
+  });
+
+  it('validates modern literature and combined multi-modal library collection', () => {
+    expect(MODERN_WORKS.length).toBeGreaterThanOrEqual(3);
+    expect(ALL_LIBRARY_WORKS.length).toBe(LIBRARY_WORKS.length + MODERN_WORKS.length);
+
+    // Verify Steve Biko
+    const biko = WORK_BY_ID['biko-i-write'];
+    expect(biko).toBeDefined();
+    expect(biko.author).toContain('Steve');
+    expect(biko.era).toBe('contemporary');
+    expect(biko.chapters.length).toBeGreaterThan(0);
+
+    // Verify Don Mattera
+    const mattera = WORK_BY_ID['mattera-memory'];
+    expect(mattera).toBeDefined();
+    expect(mattera.author).toContain('Don Mattera');
+
+    // Verify multi-modal scenes on modern works
+    for (const mw of MODERN_WORKS) {
+      expect(mw.audioNarration).toBeDefined();
+      expect(mw.videoDemonstration).toBeDefined();
+      expect(mw.videoDemonstration?.scenes.length).toBeGreaterThan(0);
+    }
   });
 });
 

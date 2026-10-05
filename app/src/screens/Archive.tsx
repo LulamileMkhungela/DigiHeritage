@@ -8,6 +8,7 @@ import { KIND_INFO, VERIFICATION_INFO } from '../components/meta';
 import { ACCESS_INFO } from '../lib/pack';
 import { formatDuration } from '../lib/ids';
 import { blobUrl } from '../lib/image';
+import GroupItemModal from '../components/GroupItemModal';
 
 export default function Archive() {
   const { items } = useApp();
@@ -15,6 +16,12 @@ export default function Archive() {
   const [kind, setKind] = useState<ItemKind | 'all'>('all');
   const [lang, setLang] = useState<LangCode | 'all'>('all');
   const [q, setQ] = useState('');
+
+  // Batch Grouping Mode
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [groupModalItem, setGroupModalItem] = useState<{ id: string; title: string; kind?: ItemKind } | null>(null);
+  const [showBatchModal, setShowBatchModal] = useState(false);
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -28,20 +35,42 @@ export default function Archive() {
 
   const usedLangs = LANGUAGES.filter((l) => items.some((i) => i.lang === l.code));
 
+  const handleSelectAll = () => {
+    if (selectedIds.length === list.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(list.map((i) => i.id));
+    }
+  };
+
   return (
-    <div className="stack">
+    <div className="stack archive-screen">
       <section className="card">
-        <div className="row between">
+        <div className="row between items-center">
           <div>
             <h1>🎙️ Heritage archive</h1>
             <p className="muted small">Categorized community knowledge stored offline on your phone.</p>
           </div>
-          <button className="btn primary" onClick={() => go('contribute')}>＋ Add</button>
+          <div className="row gap-xs">
+            <button
+              className={`btn small ${batchMode ? 'primary' : ''}`}
+              onClick={() => {
+                setBatchMode(!batchMode);
+                if (batchMode) setSelectedIds([]);
+              }}
+            >
+              {batchMode ? 'Done Selecting' : '📁 Batch Group'}
+            </button>
+            <button className="btn primary small" onClick={() => go('contribute')}>
+              ＋ Add
+            </button>
+          </div>
         </div>
 
         {/* Quick Hubs Navigation */}
         <div className="chip-row">
           <button className="chip" onClick={() => go('requests')}>📣 Community requests</button>
+          <button className="chip" onClick={() => go('groups')}>👥 Groups & Collections</button>
           <button className="chip" onClick={() => go('kitchen')}>🍲 Kitchen</button>
           <button className="chip" onClick={() => go('games')}>🎯 Games</button>
           <button className="chip" onClick={() => go('library')}>📚 Library</button>
@@ -83,6 +112,25 @@ export default function Archive() {
         )}
       </section>
 
+      {/* Batch Grouping Toolbar */}
+      {batchMode && (
+        <div className="card batch-action-bar row between items-center sticky-bar">
+          <div>
+            <b>{selectedIds.length} items selected</b>
+            <button className="link small" style={{ marginLeft: '12px' }} onClick={handleSelectAll}>
+              {selectedIds.length === list.length ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>
+          <button
+            className="btn primary small"
+            disabled={selectedIds.length === 0}
+            onClick={() => setShowBatchModal(true)}
+          >
+            📁 Group Selected ({selectedIds.length})
+          </button>
+        </div>
+      )}
+
       {list.length === 0 ? (
         <div className="card center">
           <p>No items found matching your filters.</p>
@@ -93,14 +141,41 @@ export default function Archive() {
           {list.map((i) => {
             const itemCat = categoryOf(i);
             const catInfo = CATEGORY_BY_ID[itemCat];
+            const isSelected = selectedIds.includes(i.id);
 
             return (
-              <button key={i.id} className="list-item" onClick={() => go(`item/${i.id}`)}>
+              <div
+                key={i.id}
+                className={`list-item archive-list-item ${isSelected ? 'selected' : ''}`}
+                onClick={() => {
+                  if (batchMode) {
+                    setSelectedIds((prev) => (prev.includes(i.id) ? prev.filter((x) => x !== i.id) : [...prev, i.id]));
+                  } else {
+                    go(`item/${i.id}`);
+                  }
+                }}
+                role="button"
+              >
+                {batchMode && (
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() =>
+                      setSelectedIds((prev) =>
+                        prev.includes(i.id) ? prev.filter((x) => x !== i.id) : [...prev, i.id]
+                      )
+                    }
+                    className="batch-item-checkbox"
+                  />
+                )}
+
                 {i.image?.blob ? (
                   <img className="thumb" src={blobUrl(i.image.blob)} alt="" />
                 ) : (
                   <span className="emoji">{KIND_INFO[i.kind]?.emoji ?? '🎙️'}</span>
                 )}
+
                 <span className="grow left">
                   <b>{i.title}</b>
                   <span className="small muted block">
@@ -117,11 +192,45 @@ export default function Archive() {
                     {i.origin === 'seed' && <span className="tag">📦 example</span>}
                   </span>
                 </span>
-                {i.audio && <span className="small muted">🔊 {formatDuration(i.audio.durationSec)}</span>}
-              </button>
+
+                <div className="row gap-xs items-center" onClick={(e) => e.stopPropagation()}>
+                  {i.audio && <span className="small muted">🔊 {formatDuration(i.audio.durationSec)}</span>}
+                  <button
+                    className="btn small group-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setGroupModalItem(i);
+                    }}
+                    title="Group into collection"
+                  >
+                    📁 Group
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>
+      )}
+
+      {/* Modals */}
+      {groupModalItem && (
+        <GroupItemModal
+          item={groupModalItem}
+          isOpen={true}
+          onClose={() => setGroupModalItem(null)}
+        />
+      )}
+
+      {showBatchModal && (
+        <GroupItemModal
+          itemIds={selectedIds}
+          isOpen={true}
+          onClose={() => {
+            setShowBatchModal(false);
+            setBatchMode(false);
+            setSelectedIds([]);
+          }}
+        />
       )}
     </div>
   );

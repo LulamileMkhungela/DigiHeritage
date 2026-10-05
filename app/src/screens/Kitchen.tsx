@@ -4,14 +4,16 @@ import { go, back } from '../router';
 import { RECIPES, RECIPE_BY_ID } from '../content/recipes';
 import { CULTURE_BY_ID } from '../content/cultures';
 import { bump } from '../lib/progress';
+import GroupItemModal from '../components/GroupItemModal';
 
 export default function Kitchen({ recipeId }: { recipeId?: string }) {
-  const { profile, award, toast } = useApp();
+  const { profile, award, toast, savePost } = useApp();
   const [filter, setFilter] = useState<'all' | 'vegetarian' | 'sweet' | 'everyday' | 'celebration'>('all');
   const [q, setQ] = useState('');
   const [servingsMultiplier, setServingsMultiplier] = useState(1);
   const [cookStep, setCookStep] = useState<number>(); // undefined = regular view, number = step-by-step cook mode
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
+  const [groupingRecipe, setGroupingRecipe] = useState<{ id: string; title: string; kind?: 'recipe' } | null>(null);
 
   // Timer state for Cook mode
   const [timerSeconds, setTimerSeconds] = useState<number>(0);
@@ -175,9 +177,42 @@ export default function Kitchen({ recipeId }: { recipeId?: string }) {
               <h1>{active.localName || active.title}</h1>
               {active.localName && <p className="muted small">{active.title}</p>}
             </div>
-            <button className="btn primary" onClick={() => setCookStep(0)}>
-              👨‍🍳 Start Cook Mode
-            </button>
+            <div className="row gap-xs">
+              <button className="btn" onClick={() => setGroupingRecipe({ id: `recipe-${active.id}`, title: active.localName || active.title, kind: 'recipe' })}>
+                📁 Group
+              </button>
+              <button
+                className="btn"
+                onClick={async () => {
+                  if (!profile) return;
+                  await savePost({
+                    id: `post-recipe-${Date.now()}`,
+                    author: {
+                      name: profile.name,
+                      handle: profile.handle || `@${profile.name.toLowerCase().replace(/\s+/g, '_')}`,
+                      clan: profile.clan,
+                      avatarEmoji: profile.avatarEmoji || '👤',
+                    },
+                    text: `Cooking ${active.localName || active.title} today! ${active.story.slice(0, 120)}…`,
+                    createdAt: new Date().toISOString(),
+                    category: 'food',
+                    attachedItemTitle: active.localName || active.title,
+                    attachedItemKind: 'recipe',
+                    attachedItemExcerpt: active.story,
+                    reactions: { respect: 1, beads: 0, love: 1, fire: 0 },
+                    userReactions: ['love'],
+                    comments: [],
+                    shares: 0,
+                  });
+                  toast('Recipe shared to Kraal!', '🚀');
+                }}
+              >
+                🚀 Share to Kraal
+              </button>
+              <button className="btn primary" onClick={() => setCookStep(0)}>
+                👨‍🍳 Start Cook Mode
+              </button>
+            </div>
           </div>
           <p>{active.story}</p>
           <div className="tags">
@@ -294,12 +329,14 @@ export default function Kitchen({ recipeId }: { recipeId?: string }) {
 
   // Browse all recipes
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="row between">
+    <div className="stack kitchen-screen">
+      <section className="card fb-page-header-card">
+        <div className="row between items-center wrap-sm" style={{ marginBottom: 12 }}>
           <div>
-            <h1>🍲 The Heritage Kitchen</h1>
-            <p className="small muted">Traditional South African dishes with step-by-step Cook Mode, interactive timers, and family variations.</p>
+            <h1 className="fb-page-header-title">🍲 The Heritage Kitchen</h1>
+            <p className="fb-page-header-subtitle" style={{ marginBottom: 0 }}>
+              Traditional South African dishes with step-by-step Cook Mode, interactive timers, and family variations.
+            </p>
           </div>
           <button className="btn primary" onClick={() => go('contribute?kind=recipe')}>＋ Add a recipe</button>
         </div>
@@ -308,6 +345,7 @@ export default function Kitchen({ recipeId }: { recipeId?: string }) {
           placeholder="Search recipes, ingredients (samp, beans, mopane, pumpkin)…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          style={{ width: '100%', marginBottom: 12 }}
         />
         <div className="chip-row">
           <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>All</button>
@@ -337,6 +375,14 @@ export default function Kitchen({ recipeId }: { recipeId?: string }) {
           </button>
         ))}
       </div>
+
+      {groupingRecipe && (
+        <GroupItemModal
+          item={groupingRecipe}
+          isOpen={true}
+          onClose={() => setGroupingRecipe(null)}
+        />
+      )}
     </div>
   );
 }

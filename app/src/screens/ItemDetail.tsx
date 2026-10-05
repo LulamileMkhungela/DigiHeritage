@@ -11,12 +11,14 @@ import { ACCESS_INFO, canLeaveDevice, createPack } from '../lib/pack';
 import { shareOrDownload } from '../lib/share';
 import { XP, bump } from '../lib/progress';
 import { formatDuration } from '../lib/ids';
+import GroupItemModal from '../components/GroupItemModal';
 
 export default function ItemDetail({ id }: { id: string }) {
-  const { items, profile, saveItem, removeItem, award, toast, requests, roots } = useApp();
+  const { items, profile, saveItem, removeItem, savePost, award, toast, requests, roots } = useApp();
   const item = items.find((i) => i.id === id);
   const [endorsed, setEndorsed] = useState(false);
   const [time, setTime] = useState(0);
+  const [showGroupModal, setShowGroupModal] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const audioUrl = useMemo(() => (item?.audio?.blob ? URL.createObjectURL(item.audio.blob) : undefined), [item?.audio?.blob]);
   const imageUrl = useMemo(() => (item?.image?.blob ? URL.createObjectURL(item.image.blob) : undefined), [item?.image?.blob]);
@@ -187,9 +189,39 @@ export default function ItemDetail({ id }: { id: string }) {
       </article>
 
       <section className="card">
-        <h3>Actions</h3>
+        <h3>Actions & Grouping</h3>
         <div className="row gap wrap">
-          {canLeaveDevice(item.access, 'peer', true) && <button className="btn primary" onClick={shareOne}>📲 Share offline</button>}
+          <button className="btn primary" onClick={() => setShowGroupModal(true)}>📁 Group into collection</button>
+          <button
+            className="btn"
+            onClick={async () => {
+              await savePost({
+                id: `post-share-${Date.now()}`,
+                author: {
+                  name: profile.name,
+                  handle: profile.handle || `@${profile.name.toLowerCase().replace(/\s+/g, '_')}`,
+                  clan: profile.clan,
+                  avatarEmoji: profile.avatarEmoji || '👤',
+                },
+                text: `Sharing “${item.title}” (${item.kind}) from our living heritage archive.`,
+                createdAt: new Date().toISOString(),
+                category: categoryOf(item),
+                culture: item.culture,
+                attachedItemId: item.id,
+                attachedItemKind: item.kind,
+                attachedItemTitle: item.title,
+                attachedItemExcerpt: item.description,
+                reactions: { respect: 1, beads: 0, love: 1, fire: 0 },
+                userReactions: ['respect'],
+                comments: [],
+                shares: 1,
+              });
+              toast('Shared to the Kraal feed!', '🚀');
+            }}
+          >
+            🚀 Share to Kraal
+          </button>
+          {canLeaveDevice(item.access, 'peer', true) && <button className="btn" onClick={shareOne}>📲 Share offline</button>}
           {item.kind === 'pronunciation' && item.audio && <button className="btn" onClick={() => go(`play/echo?item=${encodeURIComponent(item.id)}`)}>🎧 Practise with Echo</button>}
           <button className="btn" onClick={() => go(`indaba?topic=${categoryOf(item)}`)}>💬 Ask on Indaba</button>
           {!mine && <button className="btn" onClick={endorse} disabled={endorsed}>👍 {endorsed ? 'Endorsed' : 'This is accurate'}</button>}
@@ -210,6 +242,14 @@ export default function ItemDetail({ id }: { id: string }) {
         )}
         <p className="small muted">{ACCESS_INFO[item.access].help}</p>
       </section>
+
+      {showGroupModal && (
+        <GroupItemModal
+          item={item}
+          isOpen={true}
+          onClose={() => setShowGroupModal(false)}
+        />
+      )}
 
       <section className="card">
         <h3>Provenance (chain of custody)</h3>

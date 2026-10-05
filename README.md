@@ -21,6 +21,19 @@ DigiHeritage is an offline-first, installable web app (PWA) with a small communi
 | 🎯 **Daily quests + reward chest**, streak freezes, repair and milestones | 🎁 **Gift a streak freeze** phone-to-phone with no data |
 | 🎤 **Interview Mode** with chapter markers · 📣 **Ask the community** with bead bounties | 🌳 **Family roots** tree (family-only) · 👥 **Learning circles** · 📅 **Heritage calendar** · 📊 **My Week recap** · 📿 **Bead avatar** |
 
+### 🌍 Authentic Facebook Web Architecture & Living Heritage Modalities (Phase 4)
+
+DigiHeritage faithfully implements the **Facebook Web desktop & mobile interface** styled with warm South African heritage colors, providing an intuitive, unmistakable social media experience:
+
+| 💍 Ceremonies & Lobola | 📚 Books & Novels | 🍲 Food & Kitchen | 🎮 Play & Indigenous Games |
+|---|---|---|---|
+| Complete customary protocols: *Incwadi Yocelo*, *Abakhongi* delegations, *Ivula-Mnyango* gate fee, cattle valuation, *Umgcagco* & *Umabo* mat gifting, *Umtshato* & *Ukutyiswa Amasi*, *Lenyalo*, *Bogadi*, *Malobolo* | Classic & contemporary South African literature (*Sol T. Plaatje*, *Olive Schreiner*, folklore anthologies), e-reader with day/sepia/night themes, chapters & bookmarks | 14 authentic culinary recipes (*Umngqusho*, *Ting*, *Bunny Chow*, *Bobotie*, *Seswaa*), dynamic serving scaling, and interactive step-by-step Cook Mode with timers | 14 indigenous games (*Morabaraba*, *Diketo*, *Kgati*, *Three Tins*, *Dibeke*, *Moruba*, *Ncuva*) with playable on-device AI board engine and rulebooks |
+
+- **Facebook Web Frame**: Persistent topbar (56px) with search pill, 5 center navigation tabs, notification bubbles, and bead avatar.
+- **Persistent Left Navigation**: Instant desktop shortcuts to Lobola Ceremonies, Literature, Food Recipes, Indigenous Games, Communities, Saved Collections, Profile, and Offline Sync.
+- **Facebook Feed & Composer**: Create and publish stories, photos, voice notes, lobola guides, book reviews, recipes, or game challenges directly with cultural praise reactions (*Camagu*, *Halala*, *Siyabonga*, *Shukran*, *Pula*) and nested comments.
+- **Curated Collections & Kraal Groups**: Save and group any ceremony guide, book, poem, recipe, or game into personalized collections and community kraals.
+
 Research, competitor matrix and honest limits: [docs/10](docs/10-innovation-features.md).
 
 ### 🌍 Living Culture, Food, Games & Literature (Phase 3)

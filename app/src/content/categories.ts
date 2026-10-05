@@ -34,6 +34,7 @@ export const KIND_CATEGORY: Record<ItemKind, CategoryId> = {
   'oral-history': 'history',
   recipe: 'food',
   folklore: 'stories',
+  story: 'stories',
   song: 'music',
   proverb: 'language',
   pronunciation: 'language',

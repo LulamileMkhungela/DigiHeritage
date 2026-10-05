@@ -4,6 +4,7 @@ export const KIND_INFO: Record<ItemKind, { label: string; emoji: string; prompt:
   'oral-history': { label: 'Oral history', emoji: '👵🏾', prompt: 'A life story or memory told by an elder or community member.' },
   recipe: { label: 'Recipe', emoji: '🍲', prompt: 'A traditional dish — with the story of who taught it.' },
   folklore: { label: 'Folktale', emoji: '🦁', prompt: 'A story, legend or fable as told in your family or community.' },
+  story: { label: 'Story / Lore', emoji: '📝', prompt: 'A story, tradition or memory shared with the community.' },
   song: { label: 'Song / music', emoji: '🎶', prompt: 'A song, chant, praise poem (izibongo/maboko) or rhythm.' },
   proverb: { label: 'Proverb / saying', emoji: '💬', prompt: 'An idiom, proverb or riddle and what it means.' },
   pronunciation: { label: 'Pronunciation', emoji: '🔊', prompt: 'How a word or phrase is said by a first-language speaker.' },

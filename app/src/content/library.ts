@@ -26,6 +26,7 @@ export interface Chapter {
 export interface LibraryWork {
   id: string;
   kind: WorkKind;
+  era?: 'classic' | 'contemporary' | 'historical';
   title: string;
   author: string;
   year: number;
@@ -37,6 +38,16 @@ export interface LibraryWork {
   historicalContext: string;
   chapters: Chapter[];
   source: { title: string; url: string; rights: string };
+  audioNarration?: {
+    durationSec: number;
+    reader: string;
+    ambientSound?: 'fire' | 'drums' | 'nature';
+  };
+  videoDemonstration?: {
+    durationSec: number;
+    title: string;
+    scenes: { time: number; title: string; visualDesc: string; caption: string; character?: string; bgGradient?: string }[];
+  };
 }
 
 export const LIBRARY_WORKS: LibraryWork[] = [
@@ -362,7 +373,156 @@ export const LIBRARY_WORKS: LibraryWork[] = [
   },
 ];
 
-export const WORK_BY_ID: Record<string, LibraryWork> = Object.fromEntries(LIBRARY_WORKS.map((w) => [w.id, w]));
+/** Modern and contemporary South African heritage works, essays, and memoirs. */
+export const MODERN_WORKS: LibraryWork[] = [
+  {
+    id: 'biko-i-write',
+    kind: 'essay',
+    era: 'contemporary',
+    title: 'I Write What I Like',
+    author: 'Steve Bantu Biko',
+    year: 1978,
+    lang: 'en',
+    cultures: ['xhosa', 'zulu'],
+    emoji: '✊🏿',
+    coverColor: '#0f766e',
+    blurb:
+      'Foundational essays on Black Consciousness, African cultural dignity, communal solidarity, and the psychological liberation of the mind.',
+    historicalContext:
+      'Stephen Bantu Biko (1946–1977) was an anti-apartheid activist and student leader whose philosophy of Black Consciousness asserted that liberation begins with self-pride, knowledge of one’s cultural heritage, and reclaiming African identity.',
+    chapters: [
+      {
+        id: 'c1',
+        title: 'Some African Cultural Concepts',
+        subtitle: 'On Ubuntu, Community Life and Songs',
+        paragraphs: [
+          'One of the most fundamental aspects of our culture is the importance we place on Man. Ours has always been a Man-centred society. We believe in the inherent goodness of man. We enjoy man for himself. We regard our living together not as an unfortunate consequence of sharing a common space, but as an opportunity for mutual experience.',
+          'Western society tends to be very much power-hungry and money-conscious. It seems that the whole of its science and technology is directed towards conquering nature and accumulating wealth. We on the other hand have always seen ourselves as part of nature, living in harmony with the rhythm of the soil.',
+          'Our music and our songs are not performed just for an audience; they are sung by everyone together in the village square. In work, in sorrow, in victory, song is the vehicle through which our community expresses its soul. No one is left behind; everyone sings.',
+        ],
+      },
+    ],
+    source: {
+      title: 'Historical Anti-Apartheid Cultural Archive',
+      url: 'https://en.wikipedia.org/wiki/I_Write_What_I_Like',
+      rights: 'Educational Fair Use / Historical Heritage Document',
+    },
+    audioNarration: {
+      durationSec: 180,
+      reader: 'Elder Baba Jobe',
+      ambientSound: 'drums',
+    },
+    videoDemonstration: {
+      durationSec: 180,
+      title: 'Steve Biko: Reclaiming African Cultural Dignity',
+      scenes: [
+        { time: 0, title: 'Scene 1: The Human-Centred Society', visualDesc: 'The village square where community members gather in dialogue', caption: '“Ours has always been a Man-centred society, valuing human dignity above all.”', character: 'Steve Biko', bgGradient: 'linear-gradient(135deg, #042f2e, #0f766e)' },
+        { time: 60, title: 'Scene 2: Song of the Collective Soul', visualDesc: 'Workers and elders singing together under the acacia tree', caption: 'Music is not an exhibition, but the living breath of community.', character: 'Storyteller', bgGradient: 'linear-gradient(135deg, #1e1b4b, #3730a3)' },
+        { time: 120, title: 'Scene 3: The Liberated Mind', visualDesc: 'A bright dawn breaking over the African continent', caption: 'True liberation begins when people rediscover pride in their heritage.', character: 'Steve Biko', bgGradient: 'linear-gradient(135deg, #78350f, #d97706)' },
+      ],
+    },
+  },
+  {
+    id: 'mattera-memory',
+    kind: 'novel',
+    era: 'contemporary',
+    title: 'Memory is the Weapon',
+    author: 'Don Mattera',
+    year: 1987,
+    lang: 'en',
+    cultures: ['batswana', 'zulu'],
+    emoji: '🎷',
+    coverColor: '#7c2d12',
+    blurb:
+      'A passionate memoir of Sophiatown (Kofifi): its street life, jazz chords, multi-ethnic fellowship, and the defiant resilience of memory against forced removals.',
+    historicalContext:
+      'Donato Francisco Mattera (1935–2022) was an iconic South African poet, journalist, community organizer, and author. His memoir documents the legendary cultural hub of Sophiatown before its destruction under the Group Areas Act in 1955.',
+    chapters: [
+      {
+        id: 'c1',
+        title: 'Kofifi: The Vibe of Sophiatown',
+        subtitle: 'Streets of Music, Clan Kinship and Defiance',
+        paragraphs: [
+          'Sophiatown was not just a place on a map; it was an incandescent state of mind. It was a rhythm that beat from the dusty sidewalks of Good Street to the jazz notes spilling out of the Odin Cinema.',
+          'In our streets, languages mingled without passports: isiZulu, Sesotho, Tsotsitaal, English, Afrikaans, and Xhosa flowed like milk into one bowl. When a neighbor’s stove was cold, the pot on your fire was shared.',
+          'They brought their bulldozers in the morning rain of 1955. They flattened the brick walls and renamed the sacred earth Triomf. But they could never bulldoze what we held inside our minds. Memory is the weapon that outlasts any wall.',
+        ],
+      },
+    ],
+    source: {
+      title: 'South African Heritage Literature',
+      url: 'https://en.wikipedia.org/wiki/Don_Mattera',
+      rights: 'Educational Fair Use / South African Cultural Heritage',
+    },
+    audioNarration: {
+      durationSec: 190,
+      reader: 'Gogo Nomsa Khumalo',
+      ambientSound: 'fire',
+    },
+    videoDemonstration: {
+      durationSec: 190,
+      title: 'Memory is the Weapon: The Spirit of Sophiatown',
+      scenes: [
+        { time: 0, title: 'Scene 1: The Sounds of Kofifi', visualDesc: 'Sophiatown street scene with jazz trumpeters and bustling stoeps', caption: 'The vibrant streets of Sophiatown where music, jazz, and unity thrived.', character: 'Don Mattera', bgGradient: 'linear-gradient(135deg, #7c2d12, #c2410c)' },
+        { time: 65, title: 'Scene 2: Languages in One Bowl', visualDesc: 'Neighbors sharing tea and bread across brick stoeps in laughter', caption: 'Languages and cultures mingled freely, sharing one common hearth.', character: 'Gogo Nomsa', bgGradient: 'linear-gradient(135deg, #1e3a8a, #2563eb)' },
+        { time: 130, title: 'Scene 3: The Weapon of Memory', visualDesc: 'A glowing book illuminating the night skyline of Johannesburg', caption: '“They tore down the walls, but memory is the weapon that lives forever.”', character: 'Storyteller', bgGradient: 'linear-gradient(135deg, #18181b, #71717a)' },
+      ],
+    },
+  },
+  {
+    id: 'izibongo-zamakhosi',
+    kind: 'poem',
+    era: 'contemporary',
+    title: 'Izibongo Zamakhosi: Living Clan Praises',
+    author: 'Traditional Oral Imbongi & Clan Custodians',
+    year: 1994,
+    lang: 'zu',
+    cultures: ['zulu', 'xhosa', 'basotho'],
+    emoji: '👑',
+    coverColor: '#991b1b',
+    blurb:
+      'Living recitations of family lineage, clan totems (*izithakazelo*), and historic praise poetry from across South Africa’s nine royal houses and townships.',
+    historicalContext:
+      'Clan praises connect every South African person to their ancestors, their original totem animals, and their geographical migration paths. They are spoken at family gatherings, weddings, and rites of passage.',
+    chapters: [
+      {
+        id: 'c1',
+        title: 'Izithakazelo zakwaZulu nezakwaXhosa',
+        subtitle: 'The Royal Lineage of Mntungwa and Rharhabe',
+        paragraphs: [
+          'Mntungwa! Mbulazi kaMabhedla,\nNina baseMbo, nina bakwaNtombela kaMalandela!\nZwe lakithi elihle laph’ amasi angena manzi;\nIzinkomo zikababa zidl’ utshani obuluhlaza.',
+          '— isiXhosa Clan Praise (amaRharhabe) —\n\nCamagu Tshawe! Khawuta kaGcaleka,\nPhalo, Tshiwo, Ngconde kaTogu,\nNqeno zaphuma nezikhali zolwazi,\nMntu omkhulu ohlonitshwa ngamazwe.',
+          '— English Translation —\n\n“Honor to the lineage! Sons of the high mountain veld,\nThose who sheltered the weary travelers;\nOur beautiful land where milk is pure and rivers run clear;\nMay the ancestral names be spoken with reverence forever.”',
+        ],
+      },
+    ],
+    source: {
+      title: 'South African Living Clan Praises Archive',
+      url: 'https://en.wikipedia.org/wiki/Izithakazelo',
+      rights: 'Public Domain / Living Oral Heritage',
+    },
+    audioNarration: {
+      durationSec: 160,
+      reader: 'Elder Baba Jobe',
+      ambientSound: 'drums',
+    },
+    videoDemonstration: {
+      durationSec: 160,
+      title: 'Living Clan Praises: The Ancestral Voice',
+      scenes: [
+        { time: 0, title: 'Scene 1: The Imbongi Speaks', visualDesc: 'The praise poet in traditional leopard skin and feathers stepping forward', caption: 'The Imbongi raises the spear and summons the memory of the clans.', character: 'Imbongi', bgGradient: 'linear-gradient(135deg, #78350f, #b45309)' },
+        { time: 55, title: 'Scene 2: Royal Lineages', visualDesc: 'The ancestral river valleys where the ancient kings established their kraals', caption: '“Mntungwa! Mbulazi! We honor those who walked before us.”', character: 'Elder Jobe', bgGradient: 'linear-gradient(135deg, #14532d, #15803d)' },
+        { time: 110, title: 'Scene 3: The Living Thread', visualDesc: 'A young child reciting clan names beside the village elders', caption: 'Every child who knows their clan praise holds the anchor of their identity.', character: 'Storyteller', bgGradient: 'linear-gradient(135deg, #312e81, #4f46e5)' },
+      ],
+    },
+  },
+];
+
+export const ALL_LIBRARY_WORKS: LibraryWork[] = [...LIBRARY_WORKS, ...MODERN_WORKS];
+
+export const WORK_BY_ID: Record<string, LibraryWork> = Object.fromEntries(
+  ALL_LIBRARY_WORKS.map((w) => [w.id, w]),
+);
 
 export const WORK_KIND_INFO: Record<WorkKind, { label: string; emoji: string }> = {
   novel: { label: 'Novel', emoji: '📖' },

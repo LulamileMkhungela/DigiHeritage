@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../state/store';
 import { go, back } from '../router';
 import { WORK_BY_ID } from '../content/library';
+import MediaModalViewer from '../components/MediaModalViewer';
 
 type Theme = 'sand' | 'sepia' | 'night' | 'white';
 type FontFace = 'serif' | 'sans';
@@ -22,6 +23,7 @@ export default function Reader({ workId, chapterId }: { workId: string; chapterI
   });
   const [showToc, setShowToc] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [mediaModalMode, setMediaModalMode] = useState<'read' | 'listen' | 'video' | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -128,7 +130,7 @@ export default function Reader({ workId, chapterId }: { workId: string; chapterI
     >
       {/* Top Reading Bar */}
       <div
-        className="row between"
+        className="row between items-center wrap-sm"
         style={{
           position: 'sticky',
           top: 0,
@@ -141,6 +143,34 @@ export default function Reader({ workId, chapterId }: { workId: string; chapterI
         <button className="btn ghost small" onClick={() => back('library')}>
           ‹ Library
         </button>
+
+        {/* Multi-modal choices */}
+        <div className="row gap-xs">
+          <button
+            className="btn small"
+            style={{ fontWeight: 700, background: currentTheme.cardBg, borderColor: currentTheme.border }}
+            title="Read text"
+          >
+            📖 Read
+          </button>
+          <button
+            className="btn small"
+            onClick={() => setMediaModalMode('listen')}
+            style={{ fontWeight: 700, background: '#fef3c7', color: '#92400e', borderColor: '#fde68a' }}
+            title="Listen to synthesized or recorded narration"
+          >
+            🎧 Listen
+          </button>
+          <button
+            className="btn small"
+            onClick={() => setMediaModalMode('video')}
+            style={{ fontWeight: 700, background: '#fee2e2', color: '#991b1b', borderColor: '#fecaca' }}
+            title="Watch visual dramatization video"
+          >
+            📹 Watch
+          </button>
+        </div>
+
         <div className="row gap">
           <button className="btn ghost small" onClick={() => setShowToc(!showToc)}>
             📑 Chapters ({currentChapterIdx + 1}/{chapters.length})
@@ -332,6 +362,34 @@ export default function Reader({ workId, chapterId }: { workId: string; chapterI
         <p style={{ marginTop: 8 }}>{work.historicalContext}</p>
         <p className="muted">Source: <a href={work.source.url} target="_blank" rel="noreferrer">{work.source.title}</a> ({work.source.rights})</p>
       </details>
+
+      {/* Universal Multi-Modal Media Modal */}
+      {mediaModalMode && (
+        <MediaModalViewer
+          isOpen={true}
+          onClose={() => setMediaModalMode(null)}
+          item={{
+            id: work.id,
+            title: work.title,
+            author: work.author,
+            category: work.kind === 'folklore' ? 'folktale' : work.kind === 'poem' ? 'poem' : 'book',
+            year: work.year,
+            emoji: work.emoji,
+            coverColor: work.coverColor,
+            lang: work.lang,
+            chapters: work.chapters.map((c) => ({
+              id: c.id,
+              title: c.title,
+              subtitle: c.subtitle,
+              paragraphs: c.paragraphs,
+            })),
+            paragraphs: chapter.paragraphs,
+            audioNarration: work.audioNarration,
+            videoDemonstration: work.videoDemonstration,
+          }}
+          initialMode={mediaModalMode}
+        />
+      )}
     </div>
   );
 }

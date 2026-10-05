@@ -1,5 +1,7 @@
+import { useState, useEffect } from 'react';
 import { useApp } from './state/store';
 import { useRoute, go } from './router';
+import type { CategoryId } from './types';
 import Onboarding from './screens/Onboarding';
 import Home from './screens/Home';
 import Learn from './screens/Learn';
@@ -34,27 +36,98 @@ import Library from './screens/Library';
 import Reader from './screens/Reader';
 import Indaba from './screens/Indaba';
 import WriteStudio from './screens/WriteStudio';
+import GroupsHub from './screens/GroupsHub';
+import SocialProfile from './screens/SocialProfile';
+import Messages from './screens/Messages';
+import CeremoniesHub from './screens/CeremoniesHub';
+import NotificationsModal from './components/NotificationsModal';
+import FacebookLeftSidebar from './components/FacebookLeftSidebar';
+import FacebookRightSidebar from './components/FacebookRightSidebar';
+import FacebookChatDock, { type ChatDockTarget } from './components/FacebookChatDock';
+import {
+  FacebookCreateDropdown,
+  FacebookNotifsDropdown,
+  FacebookProfileDropdown,
+  FacebookSearchDropdown,
+} from './components/FacebookTopbarDropdowns';
+import FacebookCreatePostModal from './components/FacebookCreatePostModal';
 
 import { levelFor, displayStreak } from './lib/progress';
 
-const TABS = [
-  { id: '', label: 'Home', icon: '🏠' },
-  { id: 'learn', label: 'Learn', icon: '📚' },
-  { id: 'play', label: 'Play', icon: '🎮' },
-  { id: 'archive', label: 'Archive', icon: '🎙️' },
-  { id: 'share', label: 'Share', icon: '🔄' },
-];
-
 export default function App() {
-  const { ready, profile, progress, toasts, online } = useApp();
+  const { ready, profile, progress, toasts, online, notifications, chatThreads } = useApp();
   const route = useRoute();
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [showCreateDropdown, setShowCreateDropdown] = useState(false);
+  const [showNotifsDropdown, setShowNotifsDropdown] = useState(false);
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [activeChatTarget, setActiveChatTarget] = useState<ChatDockTarget | null>(null);
+  const [showCreatePostModal, setShowCreatePostModal] = useState(false);
+  const [createPostCategory, setCreatePostCategory] = useState<CategoryId | undefined>(undefined);
+
+  useEffect(() => {
+    const handleOpenChat = (e: Event) => {
+      const custom = e as CustomEvent<ChatDockTarget>;
+      if (custom.detail) setActiveChatTarget(custom.detail);
+    };
+    window.addEventListener('open-chat-dock', handleOpenChat);
+    return () => window.removeEventListener('open-chat-dock', handleOpenChat);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = () => {
+      setShowCreateDropdown(false);
+      setShowNotifsDropdown(false);
+      setShowProfileDropdown(false);
+    };
+    window.addEventListener('click', handleClickOutside);
+    return () => window.removeEventListener('click', handleClickOutside);
+  }, []);
 
   if (!ready) return <div className="splash">DigiHeritage</div>;
-  if (!profile) return <Onboarding />;
+  if (!profile) {
+    return (
+      <div className="shell fb-app-shell">
+        <header className="topbar fb-topbar">
+          <div className="fb-topbar-left">
+            <button className="brand fb-brand" onClick={() => go('')} aria-label="Home">
+              <span className="fb-brand-circle">d</span>
+              <span className="brand-text">DigiHeritage</span>
+            </button>
+          </div>
+        </header>
+        <main className="content fb-main-content">
+          <Onboarding />
+        </main>
+      </div>
+    );
+  }
 
   const [section, ...rest] = route.path;
+  const isFeed = section === undefined || section === '' || section === 'feed';
+  const hasRightSidebar =
+    isFeed ||
+    section === 'ceremonies' ||
+    section === 'lobola' ||
+    section === 'weddings' ||
+    section === 'library' ||
+    section === 'kitchen' ||
+    section === 'games' ||
+    section === 'groups' ||
+    section === 'collections' ||
+    section === 'explore';
+
   const TAB_OF: Record<string, string> = {
-    lesson: 'learn', phrasebook: 'learn', stories: 'learn', library: 'learn', read: 'learn',
+    feed: '',
+    ceremonies: 'ceremonies', lobola: 'ceremonies', weddings: 'ceremonies',
+    groups: 'groups',
+    collections: 'groups',
+    messages: '',
+    chat: '',
+    user: '',
+    lesson: 'learn', phrasebook: 'learn', stories: 'learn', story: 'learn', library: 'learn', read: 'learn',
     item: 'archive', contribute: 'archive', requests: 'archive', roots: 'archive',
     kitchen: 'archive', indaba: 'archive', write: 'archive',
     games: 'play', circles: 'play', calendar: '', wrapped: '', explore: '',
@@ -62,11 +135,32 @@ export default function App() {
   const tab = section in TAB_OF ? TAB_OF[section] : section ?? '';
   const lvl = levelFor(progress.xp);
 
+  const unreadNotifs = notifications.filter((n) => !n.read).length;
+  const unreadChats = chatThreads.reduce((s, c) => s + c.unread, 0);
+
   let screen;
   switch (section) {
     case undefined:
     case '':
+    case 'feed':
       screen = <Home />;
+      break;
+    case 'groups':
+      screen = <GroupsHub key={route.path.join('/')} initialGroupId={rest[0]} />;
+      break;
+    case 'collections':
+      screen = <GroupsHub key={route.path.join('/')} initialColId={rest[0]} />;
+      break;
+    case 'messages':
+    case 'chat':
+      screen = <Messages />;
+      break;
+    case 'user':
+      screen = <SocialProfile handle={rest[0]} />;
+      break;
+    case 'profile':
+      // If profile has subpath handle, use SocialProfile
+      screen = rest[0] ? <SocialProfile handle={rest[0]} /> : <Profile />;
       break;
     case 'learn':
       screen = <Learn />;
@@ -78,6 +172,7 @@ export default function App() {
       screen = <Phrasebook lang={rest[0] as never} />;
       break;
     case 'stories':
+    case 'story':
       screen = rest[0] ? <StoryReader key={rest[0]} id={rest[0]} /> : <Stories />;
       break;
     case 'archive':
@@ -100,9 +195,6 @@ export default function App() {
       break;
     case 'share':
       screen = <Share />;
-      break;
-    case 'profile':
-      screen = <Profile />;
       break;
     case 'play':
       switch (rest[0]) {
@@ -164,6 +256,11 @@ export default function App() {
     case 'library':
       screen = <Library />;
       break;
+    case 'ceremonies':
+    case 'lobola':
+    case 'weddings':
+      screen = <CeremoniesHub ceremonyId={rest[0]} />;
+      break;
     case 'read':
       screen = <Reader workId={rest[0]} chapterId={rest[1]} />;
       break;
@@ -179,32 +276,204 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => go('')} aria-label="Home">
-          <img src="/icon.svg" alt="" width={28} height={28} />
-          <span>DigiHeritage</span>
-        </button>
-        <div className="topbar-right">
+    <div className="shell fb-app-shell">
+      <header className="topbar fb-topbar">
+        <div className="fb-topbar-left">
+          <button className="brand fb-brand" onClick={() => go('')} aria-label="Home">
+            <span className="fb-brand-circle">d</span>
+            <span className="brand-text">DigiHeritage</span>
+          </button>
+          <div className="fb-search-pill hide-xs" style={{ position: 'relative' }}>
+            <span className="fb-search-icon">🔍</span>
+            <input
+              type="text"
+              placeholder="Search DigiHeritage, clans, recipes…"
+              className="fb-search-field"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setShowSearchDropdown(Boolean(e.target.value.trim()));
+              }}
+              onFocus={() => {
+                if (searchQuery.trim()) setShowSearchDropdown(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setShowSearchDropdown(false);
+                  go('archive');
+                }
+              }}
+            />
+            <FacebookSearchDropdown
+              query={searchQuery}
+              isOpen={showSearchDropdown}
+              onClose={() => {
+                setShowSearchDropdown(false);
+                setSearchQuery('');
+              }}
+            />
+          </div>
+        </div>
+
+        <nav className="fb-center-nav" aria-label="Desktop Nav">
+          <button
+            className={`fb-nav-tab ${tab === '' || tab === 'feed' ? 'active' : ''}`}
+            onClick={() => go('')}
+            title="Home Feed"
+            aria-label="Home Feed"
+          >
+            <span className="fb-tab-emoji">🏠</span>
+            <span className="fb-tab-indicator" />
+          </button>
+          <button
+            className={`fb-nav-tab ${tab === 'ceremonies' ? 'active' : ''}`}
+            onClick={() => go('ceremonies')}
+            title="Lobola & Wedding Ceremonies"
+            aria-label="Ceremonies"
+          >
+            <span className="fb-tab-emoji">💍</span>
+            <span className="fb-tab-indicator" />
+          </button>
+          <button
+            className={`fb-nav-tab ${tab === 'groups' ? 'active' : ''}`}
+            onClick={() => go('groups')}
+            title="Cultural Communities"
+            aria-label="Communities"
+          >
+            <span className="fb-tab-emoji">👥</span>
+            <span className="fb-tab-indicator" />
+          </button>
+          <button
+            className={`fb-nav-tab ${tab === 'learn' ? 'active' : ''}`}
+            onClick={() => go('library')}
+            title="Language & Library"
+            aria-label="Learn"
+          >
+            <span className="fb-tab-emoji">📚</span>
+            <span className="fb-tab-indicator" />
+          </button>
+          <button
+            className={`fb-nav-tab ${tab === 'play' ? 'active' : ''}`}
+            onClick={() => go('games')}
+            title="Indigenous Games & Morabaraba"
+            aria-label="Games"
+          >
+            <span className="fb-tab-emoji">🎮</span>
+            <span className="fb-tab-indicator" />
+          </button>
+        </nav>
+
+        <div className="topbar-right fb-topbar-right">
           {!online && <span className="pill pill-offline" title="You are offline — everything still works">Offline</span>}
+          
+          <div style={{ position: 'relative' }}>
+            <button
+              className="pill pill-btn fb-circle-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowCreateDropdown(!showCreateDropdown);
+                setShowNotifsDropdown(false);
+                setShowProfileDropdown(false);
+              }}
+              title="Make Item (Ukudala)"
+              aria-label="Create"
+            >
+              ＋
+            </button>
+            <FacebookCreateDropdown
+              isOpen={showCreateDropdown}
+              onClose={() => setShowCreateDropdown(false)}
+              onSelectOption={(_kind, cat) => {
+                setCreatePostCategory(cat as CategoryId);
+                setShowCreatePostModal(true);
+              }}
+            />
+          </div>
+
+          <button
+            className="pill pill-btn fb-circle-btn"
+            onClick={() =>
+              setActiveChatTarget({
+                name: 'Gogo Nomsa Khumalo',
+                avatar: '👵🏿',
+                handle: '@gogo_nomsa',
+                clan: 'Mntungwa',
+              })
+            }
+            title="Fireplace Chit-Chat"
+            aria-label="Messages"
+          >
+            💬{unreadChats > 0 && <span className="freeze-dot">🔴</span>}
+          </button>
+
+          <div style={{ position: 'relative' }}>
+            <button
+              className="pill pill-btn fb-circle-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowNotifsDropdown(!showNotifsDropdown);
+                setShowCreateDropdown(false);
+                setShowProfileDropdown(false);
+              }}
+              title="Notifications"
+              aria-label="Notifications"
+            >
+              🔔{unreadNotifs > 0 && <span className="freeze-dot">🔴</span>}
+            </button>
+            <FacebookNotifsDropdown
+              isOpen={showNotifsDropdown}
+              onClose={() => setShowNotifsDropdown(false)}
+            />
+          </div>
+
           <button className="pill pill-btn" onClick={() => go('shop')} title={`Day streak${progress.freezes ? ` · ${progress.freezes} freeze(s) equipped` : ''}`}>
             🔥 {displayStreak(progress)}{progress.freezes > 0 && <span className="freeze-dot">🧊</span>}
           </button>
           <button className="pill pill-btn" onClick={() => go('shop')} title="Beads">📿 {progress.beads}</button>
-          <button className="pill pill-btn avatar-pill" onClick={() => go('profile')} title={`${lvl.name} · ${progress.xp} XP`} aria-label="Your profile">
-            <BeadAvatar grid={progress.avatar} size={30} /> <span className="hide-xs">{progress.xp} XP</span>
-          </button>
+
+          <div style={{ position: 'relative' }}>
+            <button
+              className="pill pill-btn avatar-pill"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowProfileDropdown(!showProfileDropdown);
+                setShowCreateDropdown(false);
+                setShowNotifsDropdown(false);
+              }}
+              title={`${lvl.name} · ${progress.xp} XP`}
+              aria-label="Your profile"
+            >
+              <BeadAvatar grid={progress.avatar} size={30} /> <span className="hide-xs">{progress.xp} XP</span>
+            </button>
+            <FacebookProfileDropdown
+              isOpen={showProfileDropdown}
+              onClose={() => setShowProfileDropdown(false)}
+            />
+          </div>
         </div>
       </header>
-      <main className="content">{screen}</main>
-      <nav className="tabbar" aria-label="Main">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
-            <span className="tab-icon" aria-hidden>{t.icon}</span>
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </nav>
+      <main className="content fb-main-content">
+        <div className="fb-layout">
+          <FacebookLeftSidebar />
+          <div className={`fb-main-canvas ${hasRightSidebar ? 'has-right-sidebar' : ''}`}>
+            <div className="fb-content-column">
+              {screen}
+            </div>
+          </div>
+          {hasRightSidebar && <FacebookRightSidebar />}
+        </div>
+      </main>
+      {showNotifs && <NotificationsModal isOpen={true} onClose={() => setShowNotifs(false)} />}
+      {activeChatTarget && (
+        <FacebookChatDock target={activeChatTarget} onClose={() => setActiveChatTarget(null)} />
+      )}
+      {showCreatePostModal && (
+        <FacebookCreatePostModal
+          isOpen={true}
+          onClose={() => setShowCreatePostModal(false)}
+          defaultCategory={createPostCategory}
+        />
+      )}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast">

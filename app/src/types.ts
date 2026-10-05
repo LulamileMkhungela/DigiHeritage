@@ -81,6 +81,21 @@ export type Exercise =
 
 // ---------------------------------------------------------------- Stories
 
+export interface MediaScene {
+  time?: number; // seconds
+  title: string;
+  visualDesc?: string;
+  caption?: string;
+  character?: string;
+  bgGradient?: string;
+  id?: string;
+  narration?: string;
+  characterName?: string;
+  visualBackground?: string;
+  animationType?: string;
+  durationSec?: number;
+}
+
 export interface StoryQuestion {
   q: string;
   options: string[];
@@ -90,6 +105,10 @@ export interface StoryQuestion {
 export interface Story {
   id: string;
   title: string;
+  nativeTitle?: string;
+  category?: 'intsomi' | 'fairytale' | 'folktale' | 'myth' | 'legend';
+  culture?: string;
+  lang?: LangCode;
   origin: string;
   emoji: string;
   minutes: number;
@@ -98,6 +117,16 @@ export interface Story {
   moral: string;
   questions: StoryQuestion[];
   source: string;
+  audioNarration?: {
+    durationSec: number;
+    speaker: string;
+    ambientSound?: 'fire' | 'drums' | 'nature';
+  };
+  videoDemonstration?: {
+    durationSec: number;
+    title: string;
+    scenes: MediaScene[];
+  };
 }
 
 export interface Proverb {
@@ -113,6 +142,7 @@ export type ItemKind =
   | 'oral-history'
   | 'recipe'
   | 'folklore'
+  | 'story'
   | 'song'
   | 'proverb'
   | 'pronunciation'
@@ -216,6 +246,10 @@ export interface ArchiveItem {
   requestId?: string;
   /** Roots: family-tree person this item is about. */
   personId?: string;
+  /** Collections this item is grouped into. */
+  collectionIds?: string[];
+  /** Community group this item was contributed to. */
+  groupId?: string;
   createdAt: string;
   updatedAt: string;
   provenance: Provenance[];
@@ -241,6 +275,18 @@ export interface Profile {
   dailyGoal: number; // XP per day
   custodian: boolean;
   createdAt: string;
+  /** Social handle e.g. @thandi_dlamini */
+  handle?: string;
+  /** Clan name / praises (isiduko / isithakazelo / seboko) */
+  clan?: string;
+  /** Short cultural bio */
+  bio?: string;
+  /** Location / home township/city */
+  location?: string;
+  /** Role in community */
+  role?: string;
+  /** Chosen avatar emoji */
+  avatarEmoji?: string;
 }
 
 export interface Progress {
@@ -289,6 +335,16 @@ export interface Progress {
     indabaAnswers?: number;
     /** Poems / writings published from the Write screen. */
     writings?: number;
+    /** Cultural posts published to the Kraal feed. */
+    postsCreated?: number;
+    /** Cultural items grouped into collections or groups. */
+    itemsGrouped?: number;
+    /** Curated collections created. */
+    collectionsCreated?: number;
+    /** Cultural reactions (respect/beads/love/fire) given. */
+    reactionsGiven?: number;
+    /** Comments posted on community items or feed. */
+    commentsPosted?: number;
   };
   /** Library reading state per work id. */
   reading?: Record<string, ReadingState>;
@@ -298,6 +354,12 @@ export interface Progress {
   bestCultureQuiz?: number;
   /** Morabaraba wins vs the computer, by level. */
   morabaraba?: { played: number; wins: Record<'easy' | 'medium' | 'hard', number> };
+  /** Followed user handles / IDs. */
+  following?: string[];
+  /** Saved / bookmarked collection IDs. */
+  savedCollections?: string[];
+  /** Joined community group IDs. */
+  joinedGroups?: string[];
 }
 
 export interface ReadingState {
@@ -390,3 +452,152 @@ export interface Question {
   origin: 'local' | 'peer' | 'server' | 'seed';
   syncedAt?: string;
 }
+
+// ---------------------------------------------------------------- Social & Grouping
+
+export type SocialReactionType = 'respect' | 'beads' | 'love' | 'fire';
+
+export interface SocialComment {
+  id: string;
+  postId: string;
+  author: {
+    name: string;
+    handle: string;
+    clan?: string;
+    avatarEmoji?: string;
+    avatarGrid?: number[];
+  };
+  text: string;
+  createdAt: string;
+  likes: number;
+  liked?: boolean;
+}
+
+export interface SocialPost {
+  id: string;
+  author: {
+    name: string;
+    handle: string;
+    clan?: string;
+    culture?: string;
+    avatarEmoji?: string;
+    avatarGrid?: number[];
+    badge?: string;
+    device?: string;
+  };
+  text: string;
+  createdAt: string;
+  culture?: string;
+  category?: CategoryId;
+  groupId?: string;
+  groupName?: string;
+  attachedItemId?: string;
+  attachedItemKind?: ItemKind;
+  attachedItemTitle?: string;
+  attachedItemExcerpt?: string;
+  media?: {
+    type: 'image' | 'audio' | 'video';
+    url?: string;
+    dataUrl?: string;
+    label?: string;
+    durationSec?: number;
+  };
+  reactions: Record<SocialReactionType, number>;
+  userReactions: SocialReactionType[];
+  comments: SocialComment[];
+  shares: number;
+  collectionIds?: string[];
+}
+
+export interface HeritageCollection {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  color?: string;
+  culture?: string;
+  category?: CategoryId | 'mixed';
+  createdBy: {
+    name: string;
+    handle: string;
+    clan?: string;
+    device?: string;
+  };
+  itemIds: string[];
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string;
+  likes?: number;
+}
+
+export interface HeritageGroup {
+  id: string;
+  name: string;
+  handle: string;
+  description: string;
+  emoji: string;
+  culture?: string;
+  category?: CategoryId;
+  bannerGradient?: string;
+  membersCount: number;
+  isJoined?: boolean;
+  elders: string[];
+  itemIds: string[];
+  rules: string[];
+  createdAt: string;
+}
+
+export interface SocialStory {
+  id: string;
+  author: {
+    name: string;
+    handle: string;
+    avatarEmoji: string;
+    clan?: string;
+  };
+  mediaUrl?: string;
+  backgroundGradient?: string;
+  caption: string;
+  audioNote?: { durationSec: number; url?: string };
+  createdAt: string;
+  views?: number;
+  seen?: boolean;
+}
+
+export interface SocialNotification {
+  id: string;
+  type: 'reaction' | 'comment' | 'grouped' | 'follow' | 'answer' | 'beads';
+  actor: { name: string; handle: string; avatarEmoji?: string };
+  text: string;
+  targetId?: string;
+  targetType?: 'post' | 'item' | 'group' | 'collection';
+  createdAt: string;
+  read: boolean;
+}
+
+export interface DirectMessage {
+  id: string;
+  threadId: string;
+  fromUser: boolean;
+  text: string;
+  audioUrl?: string;
+  audioDuration?: number;
+  attachedItem?: { id: string; title: string; kind: ItemKind };
+  createdAt: string;
+}
+
+export interface ChatThread {
+  id: string;
+  participant: {
+    name: string;
+    handle: string;
+    avatarEmoji: string;
+    clan?: string;
+    role?: string;
+    online?: boolean;
+  };
+  lastMessage: string;
+  lastAt: string;
+  unread: number;
+}
+

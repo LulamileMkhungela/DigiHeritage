@@ -179,6 +179,9 @@ export const BADGES: (Badge & { test: (p: Progress, items: ArchiveItem[]) => boo
   { id: 'roots', name: 'Deep Roots', emoji: '🌳', description: 'Add 5 people to your family tree.', test: (p) => (p.counters.rootsPeople ?? 0) >= 5 },
   { id: 'askari', name: 'Answer Bearer', emoji: '📣', description: 'Answer 3 community requests.', test: (p) => (p.counters.answers ?? 0) >= 3 },
   { id: 'custodian', name: 'Custodian', emoji: '🛡️', description: 'Verify 3 community contributions.', test: (p) => p.counters.verifications >= 3 },
+  { id: 'curator', name: 'Heritage Curator', emoji: '📁', description: 'Group 3 cultural items into collections.', test: (p) => (p.counters.itemsGrouped ?? 0) >= 3 },
+  { id: 'community-voice', name: 'Kraal Voice', emoji: '🗣️', description: 'Share a story, recipe or game to the community Kraal.', test: (p) => (p.counters.postsCreated ?? 0) >= 1 },
+  { id: 'clan-circle', name: 'Circle Keeper', emoji: '⭕', description: 'Join an indigenous cultural community circle.', test: (p) => (p.joinedGroups?.length ?? 0) >= 1 },
 ];
 
 /** Returns progress with any newly-earned badges added, plus the new badge ids. */

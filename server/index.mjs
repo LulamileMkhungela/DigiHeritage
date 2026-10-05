@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BODY = 60 * 1024 * 1024;
-const KINDS = new Set(['oral-history', 'recipe', 'folklore', 'song', 'proverb', 'pronunciation', 'picture', 'game', 'poem', 'writing']);
+const KINDS = new Set(['oral-history', 'recipe', 'folklore', 'story', 'song', 'proverb', 'pronunciation', 'picture', 'game', 'poem', 'writing']);
 const REQUEST_KINDS = new Set(['word', 'phrase', 'story', 'song']);
 const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const MAX_IMAGE_B64 = 3 * 1024 * 1024;
@@ -45,6 +45,9 @@ export class Store {
     this.requestsFile = path.join(dir, 'requests.json');
     this.circlesFile = path.join(dir, 'circles.json');
     this.questionsFile = path.join(dir, 'questions.json');
+    this.socialPostsFile = path.join(dir, 'social_posts.json');
+    this.socialCollectionsFile = path.join(dir, 'social_collections.json');
+    this.socialGroupsFile = path.join(dir, 'social_groups.json');
     mkdirSync(this.audioDir, { recursive: true });
     mkdirSync(this.imageDir, { recursive: true });
     mkdirSync(this.videoDir, { recursive: true });
@@ -54,6 +57,9 @@ export class Store {
     this.requests = load(this.requestsFile, []);
     this.circles = load(this.circlesFile, {});
     this.questions = load(this.questionsFile, []);
+    this.posts = load(this.socialPostsFile, []);
+    this.collections = load(this.socialCollectionsFile, []);
+    this.groups = load(this.socialGroupsFile, []);
     this.writing = Promise.resolve();
   }
   write(file, data) {
@@ -76,6 +82,15 @@ export class Store {
   }
   persistQuestions() {
     return this.write(this.questionsFile, this.questions);
+  }
+  persistSocialPosts() {
+    return this.write(this.socialPostsFile, this.posts);
+  }
+  persistSocialCollections() {
+    return this.write(this.socialCollectionsFile, this.collections);
+  }
+  persistSocialGroups() {
+    return this.write(this.socialGroupsFile, this.groups);
   }
   get(id) {
     return this.items.find((i) => i.id === id);
@@ -384,6 +399,110 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
         return json(res, 200, { votes: ans.votes.length });
       }
 
+      // ---------------------------------------------------------- Social Media & Grouping API
+      if (p === '/api/social/posts' && req.method === 'GET') {
+        return json(res, 200, { posts: store.posts, serverTime: new Date().toISOString() });
+      }
+
+      if (p === '/api/social/posts' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 100_000));
+        if (!body || typeof body !== 'object' || !body.id || !body.text) {
+          return json(res, 400, { error: 'Invalid post object' });
+        }
+        const existing = store.posts.find((x) => x.id === body.id);
+        if (existing) return json(res, 200, { id: existing.id, duplicate: true });
+        store.posts.unshift(body);
+        await store.persistSocialPosts();
+        return json(res, 201, { id: body.id });
+      }
+
+      const reactMatch = p.match(/^\/api\/social\/posts\/([\w-]+)\/react$/);
+      if (reactMatch && req.method === 'POST') {
+        const [, postId] = reactMatch;
+        const post = store.posts.find((x) => x.id === postId);
+        if (!post) return json(res, 404, { error: 'Post not found' });
+        const { reaction } = JSON.parse(await readBody(req, 10_000));
+        if (!['respect', 'beads', 'love', 'fire'].includes(reaction)) {
+          return json(res, 400, { error: 'Invalid reaction' });
+        }
+        post.reactions = post.reactions || { respect: 0, beads: 0, love: 0, fire: 0 };
+        post.reactions[reaction] = (post.reactions[reaction] || 0) + 1;
+        await store.persistSocialPosts();
+        return json(res, 200, { reactions: post.reactions });
+      }
+
+      const commentMatch = p.match(/^\/api\/social\/posts\/([\w-]+)\/comments$/);
+      if (commentMatch && req.method === 'POST') {
+        const [, postId] = commentMatch;
+        const post = store.posts.find((x) => x.id === postId);
+        if (!post) return json(res, 404, { error: 'Post not found' });
+        const body = JSON.parse(await readBody(req, 20_000));
+        if (!body || !body.text) return json(res, 400, { error: 'Comment text required' });
+        const comment = {
+          id: body.id || `c-${Date.now()}`,
+          postId,
+          author: body.author || { name: 'Anonymous', handle: '@user' },
+          text: body.text.trim(),
+          createdAt: body.createdAt || new Date().toISOString(),
+          likes: 0,
+        };
+        post.comments = post.comments || [];
+        post.comments.push(comment);
+        await store.persistSocialPosts();
+        return json(res, 201, { id: comment.id });
+      }
+
+      if (p === '/api/social/collections' && req.method === 'GET') {
+        return json(res, 200, { collections: store.collections, serverTime: new Date().toISOString() });
+      }
+
+      if (p === '/api/social/collections' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 100_000));
+        if (!body || typeof body !== 'object' || !body.id || !body.title) {
+          return json(res, 400, { error: 'Invalid collection object' });
+        }
+        const existingIdx = store.collections.findIndex((x) => x.id === body.id);
+        if (existingIdx >= 0) {
+          store.collections[existingIdx] = body;
+        } else {
+          store.collections.unshift(body);
+        }
+        await store.persistSocialCollections();
+        return json(res, 201, { id: body.id });
+      }
+
+      if (p === '/api/social/groups' && req.method === 'GET') {
+        return json(res, 200, { groups: store.groups, serverTime: new Date().toISOString() });
+      }
+
+      if (p === '/api/social/groups' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req, 100_000));
+        if (!body || typeof body !== 'object' || !body.id || !body.name) {
+          return json(res, 400, { error: 'Invalid group object' });
+        }
+        const existingIdx = store.groups.findIndex((x) => x.id === body.id);
+        if (existingIdx >= 0) {
+          store.groups[existingIdx] = body;
+        } else {
+          store.groups.push(body);
+        }
+        await store.persistSocialGroups();
+        return json(res, 201, { id: body.id });
+      }
+
+      const grpItemMatch = p.match(/^\/api\/social\/groups\/([\w-]+)\/items$/);
+      if (grpItemMatch && req.method === 'POST') {
+        const [, groupId] = grpItemMatch;
+        const group = store.groups.find((x) => x.id === groupId);
+        if (!group) return json(res, 404, { error: 'Group not found' });
+        const { itemId } = JSON.parse(await readBody(req, 5000));
+        if (!itemId) return json(res, 400, { error: 'itemId required' });
+        group.itemIds = group.itemIds || [];
+        if (!group.itemIds.includes(itemId)) group.itemIds.push(itemId);
+        await store.persistSocialGroups();
+        return json(res, 200, { itemIds: group.itemIds });
+      }
+
       // ---------------------------------------------------------- community requests
       if (p === '/api/requests' && req.method === 'GET') {
         const since = url.searchParams.get('since');
@@ -516,6 +635,7 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 8787);
+  const host = process.env.DH_HOST ?? '0.0.0.0';
   const staticDir = process.env.DH_STATIC_DIR ? path.resolve(process.env.DH_STATIC_DIR) : undefined;
   const { server } = createServer({
     dataDir: process.env.DH_DATA_DIR ? path.resolve(process.env.DH_DATA_DIR) : undefined,
@@ -523,8 +643,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     custodianToken: process.env.DH_CUSTODIAN_TOKEN ?? '',
     staticDir,
   });
-  server.listen(port, '0.0.0.0', () => {
-    console.log(`DigiHeritage server on http://0.0.0.0:${port}${staticDir ? ` (serving ${staticDir})` : ''}`);
+  server.listen(port, host, () => {
+    console.log(`DigiHeritage server on http://${host}:${port}${staticDir ? ` (serving ${staticDir})` : ''}`);
     if (process.env.DH_AUTO_APPROVE === '1') console.log('⚠ Auto-approve is ON (demo mode)');
   });
 }

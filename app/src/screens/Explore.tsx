@@ -247,12 +247,14 @@ export default function Explore({ cultureId }: { cultureId?: string }) {
 
   // List of all cultures
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="row between">
+    <div className="stack explore-screen">
+      <section className="card fb-page-header-card">
+        <div className="row between items-center wrap-sm" style={{ marginBottom: 12 }}>
           <div>
-            <h1>🌍 Peoples & Cultures</h1>
-            <p className="small muted">Explore the diverse traditions, histories, music, food and games of South Africa.</p>
+            <h1 className="fb-page-header-title">🌍 Peoples & Cultures</h1>
+            <p className="fb-page-header-subtitle" style={{ marginBottom: 0 }}>
+              Explore the diverse traditions, histories, music, food and games of South Africa.
+            </p>
           </div>
           <button className="btn primary" onClick={() => go('indaba')}>💬 Indaba Q&A</button>
         </div>
@@ -261,8 +263,10 @@ export default function Explore({ cultureId }: { cultureId?: string }) {
           placeholder="Search by culture, language, or region (e.g. Limpopo, Zulu, Bo-Kaap)…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          style={{ width: '100%', marginBottom: 12 }}
         />
         <div className="chip-row">
+          <button className="chip" onClick={() => go('ceremonies')}>💍 Ceremonies & Lobola</button>
           <button className="chip" onClick={() => go('kitchen')}>🍲 Traditional recipes</button>
           <button className="chip" onClick={() => go('games')}>🎯 Heritage games</button>
           <button className="chip" onClick={() => go('library')}>📖 Literature</button>

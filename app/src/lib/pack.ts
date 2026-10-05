@@ -1,4 +1,4 @@
-import type { Access, ArchiveItem, CommunityRequest, Gift, Person, Profile, Question, Verification } from '../types';
+import type { Access, ArchiveItem, CommunityRequest, Gift, HeritageCollection, Person, Profile, Question, Verification } from '../types';
 
 /**
  * Heritage packs (.dhpack) — the unit of offline, peer-to-peer sharing.
@@ -36,6 +36,8 @@ export interface PackFile {
   roots?: Person[];
   /** Indaba community Q&A questions & answers. */
   questions?: Question[];
+  /** Curated heritage collections (grouped items). */
+  collections?: HeritageCollection[];
 }
 
 export type ShareTarget = 'peer' | 'server';
