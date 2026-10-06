@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
+import net from 'node:net';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../app/dist');
@@ -29,6 +30,30 @@ const proxy = http.createServer((req, res) => {
   });
   req.pipe(proxyReq, { end: true });
 });
+
+// Forward WebSocket upgrades (Vite HMR) so live reload works through the :3000 preview.
+// A plain http.createServer proxy drops the `upgrade` event, which silently kills HMR.
+proxy.on('upgrade', (req, clientSocket, head) => {
+  const upstream = net.connect(5173, '127.0.0.1', () => {
+    const headerLines = [
+      `${req.method} ${req.url} HTTP/1.1`,
+      ...Object.entries(req.headers).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`),
+      '',
+      '',
+    ].join('\r\n');
+    upstream.write(headerLines);
+    if (head && head.length) upstream.write(head);
+    upstream.pipe(clientSocket);
+    clientSocket.pipe(upstream);
+  });
+  const teardown = () => {
+    upstream.destroy();
+    clientSocket.destroy();
+  };
+  upstream.on('error', teardown);
+  clientSocket.on('error', teardown);
+});
+
 proxy.listen(3000, '0.0.0.0', () => {
   console.log('Port 3000 proxy listening on http://0.0.0.0:3000 -> :5173');
 });
