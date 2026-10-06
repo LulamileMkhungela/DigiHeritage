@@ -3,6 +3,8 @@ import { useRoute, go } from '../router';
 import BeadAvatar from './BeadAvatar';
 import { displayStreak, levelFor } from '../lib/progress';
 
+const INGQONDO_ROUTES = ['ingqondo', 'studio', 'consensus', 'workbench', 'forge', 'patterns'];
+
 export default function FacebookLeftSidebar() {
   const { profile, progress } = useApp();
   const route = useRoute();
@@ -36,6 +38,56 @@ export default function FacebookLeftSidebar() {
           >
             <span className="fb-menu-icon" style={{ background: '#fdf2e9' }}>🏠</span>
             <span>Home Feed</span>
+          </button>
+
+          {/* Ingqondo — the heritage-intelligence suite (Phase 5) */}
+          <button
+            className={`fb-menu-item ${INGQONDO_ROUTES.includes(currentPath) ? 'active-menu' : ''}`}
+            onClick={() => go('ingqondo')}
+            title="Ask your own archive. Grounded answers with clickable citations, entirely on-device."
+          >
+            <span className="fb-menu-icon" style={{ background: '#e9d8c8' }}>🧠</span>
+            <span>Ingqondo — Ask the Archive</span>
+          </button>
+          <button
+            className={`fb-menu-item ${currentPath === 'studio' ? 'active-menu' : ''}`}
+            onClick={() => go('studio')}
+            title="Mind maps, timelines, flashcards, quizzes, audio overviews and briefing documents."
+          >
+            <span className="fb-menu-icon" style={{ background: '#e9d8c8' }}>🎛️</span>
+            <span>Studio — Mind Map, Quiz & Audio</span>
+          </button>
+          <button
+            className={`fb-menu-item ${currentPath === 'workbench' ? 'active-menu' : ''}`}
+            onClick={() => go('workbench')}
+            title="Screen the archive against consent, access and verification criteria, with an auditable decision per item."
+          >
+            <span className="fb-menu-icon" style={{ background: '#e9d8c8' }}>🛡️</span>
+            <span>Verification Workbench</span>
+          </button>
+          <button
+            className={`fb-menu-item ${currentPath === 'consensus' ? 'active-menu' : ''}`}
+            onClick={() => go('consensus')}
+            title="Does the archive agree? Agreement meter, evidence grade, regional variation and a citation graph."
+          >
+            <span className="fb-menu-icon" style={{ background: '#e9d8c8' }}>⚖️</span>
+            <span>Consensus & Citation Graph</span>
+          </button>
+          <button
+            className={`fb-menu-item ${currentPath === 'forge' ? 'active-menu' : ''}`}
+            onClick={() => go('forge')}
+            title="Describe a screen and get a working, cited one. Export it as a .dhpack."
+          >
+            <span className="fb-menu-icon" style={{ background: '#e9d8c8' }}>⚒️</span>
+            <span>Screen Forge — Design a Screen</span>
+          </button>
+          <button
+            className={`fb-menu-item ${currentPath === 'patterns' ? 'active-menu' : ''}`}
+            onClick={() => go('patterns')}
+            title="Design beadwork from words, a sketch or a photo, and save it to the archive."
+          >
+            <span className="fb-menu-icon" style={{ background: '#e9d8c8' }}>🧵</span>
+            <span>Pattern Studio — Beadwork</span>
           </button>
           <button
             className={`fb-menu-item ${currentPath === 'ceremonies' || currentPath === 'lobola' || currentPath === 'weddings' ? 'active-menu' : ''}`}

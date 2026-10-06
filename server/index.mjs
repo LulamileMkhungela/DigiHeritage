@@ -97,6 +97,39 @@ export class Store {
   }
 }
 
+// ------------------------------------------------------------------ Ingqondo
+
+/**
+ * Optional language-model provider. Deliberately env-only: a key must never
+ * ship inside the PWA bundle, and if none is set the whole intelligence layer
+ * keeps running on-device. That is not a degraded mode — it is the default and
+ * the one the docs recommend, because a hosted model cannot be trusted with
+ * low-resource-language grammar that a learner would not spot.
+ */
+function readAiEnv() {
+  return {
+    endpoint: process.env.DH_AI_ENDPOINT ?? '',
+    key: process.env.DH_AI_KEY ?? '',
+    model: process.env.DH_AI_MODEL ?? 'gpt-4o-mini',
+    maxTokens: Number(process.env.DH_AI_MAX_TOKENS ?? 700),
+    timeoutMs: Number(process.env.DH_AI_TIMEOUT_MS ?? 25000),
+  };
+}
+
+/**
+ * Function words dropped before matching a community claim. Includes the
+ * starter languages, because "ke a leboga" must not match on "a".
+ */
+const STOPWORDS = new Set(
+  `a an the and or but if then than that this these those of to in on at for with without from by as is are was were be been being do does did done have has had having i you he she it we they me him her us them my your his its our their not no nor so such can could will would shall should may might must am
+   na ne ke a e o le ya ya wa sa ka mo go ba ke e sa se gore le fa mme gape fela
+   na u ye ba si nga ku lo ku wa ya u ni
+   en van die is het ek jy hy sy ons julle hulle nie maar of
+   uku kanye futhi kodwa noma uma njengoba
+   y na le le le
+   is are was were`.split(/\s+/).filter(Boolean),
+);
+
 function json(res, status, body, headers = {}) {
   const data = JSON.stringify(body);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(data), ...headers });
@@ -193,7 +226,7 @@ function publicView(item) {
   };
 }
 
-export function createServer({ dataDir = path.join(__dirname, 'data'), autoApprove = false, custodianToken = '', staticDir } = {}) {
+export function createServer({ dataDir = path.join(__dirname, 'data'), autoApprove = false, custodianToken = '', staticDir, ai = readAiEnv() } = {}) {
   const store = new Store(dataDir);
   const isCustodian = (req) => custodianToken && req.headers.authorization === `Bearer ${custodianToken}`;
 
@@ -603,6 +636,179 @@ export function createServer({ dataDir = path.join(__dirname, 'data'), autoAppro
         return json(res, 200, { id: item.id, status: item.status });
       }
 
+      // ------------------------------------------------------- Ingqondo (AI)
+      //
+      // The intelligence layer is on-device. These routes exist for exactly two
+      // things a phone cannot do alone:
+      //   1. proxy an *optional* language model, so a key never ships in the PWA;
+      //   2. aggregate across the whole community's approved archive.
+      // If no provider is configured the status route reports disabled and the
+      // app keeps running fully offline. Nothing here is required for any
+      // Ingqondo feature to work.
+
+      if (p === '/api/ai/status') {
+        return json(res, 200, {
+          enabled: Boolean(ai.endpoint && ai.key),
+          model: ai.model,
+          reason: ai.endpoint && ai.key ? undefined : 'No provider configured. Set DH_AI_ENDPOINT and DH_AI_KEY to enable cloud grounding; Ingqondo works fully on-device without them.',
+          // The client re-validates every cloud answer against the passages it
+          // supplied, so this is informational rather than a trust assertion.
+          revalidatedOnDevice: true,
+        });
+      }
+
+      if (p === '/api/ai/chat' && req.method === 'POST') {
+        if (!ai.endpoint || !ai.key) {
+          return json(res, 503, { error: 'No AI provider configured on this server. Ingqondo is answering on-device.' });
+        }
+        const body = JSON.parse(await readBody(req, 400_000));
+        const question = String(body.question ?? '').slice(0, 500);
+        const passages = Array.isArray(body.passages) ? body.passages.slice(0, 24) : [];
+        if (!question) return json(res, 400, { error: 'question is required' });
+        // Never let the model answer without evidence. An empty context is a
+        // guaranteed hallucination, so we refuse at the server too.
+        if (!passages.length) {
+          return json(res, 422, { error: 'NOT_IN_SOURCES', detail: 'No passages were supplied, so there is nothing to ground an answer in.' });
+        }
+        const context = passages
+          .map((x, i) => `[${i + 1}] (${x.title} · ${x.label ?? ''} · ${x.trust ?? ''}) ${String(x.text ?? '').slice(0, 900)}`)
+          .join('\n\n');
+        const messages = [
+          { role: 'system', content: String(body.instructions ?? '').slice(0, 4000) },
+          { role: 'user', content: `PASSAGES\n${context}\n\nQUESTION\n${question}\n\nAnswer only from the passages above, citing them as [n].` },
+        ];
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), ai.timeoutMs);
+        const t0 = Date.now();
+        try {
+          const upstream = await fetch(ai.endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ai.key}` },
+            body: JSON.stringify({ model: ai.model, messages, temperature: 0.2, max_tokens: ai.maxTokens }),
+            signal: controller.signal,
+          });
+          if (!upstream.ok) {
+            const detail = (await upstream.text()).slice(0, 300);
+            return json(res, 502, { error: `Provider returned ${upstream.status}`, detail });
+          }
+          const data = await upstream.json();
+          const text = data?.choices?.[0]?.message?.content ?? data?.text ?? '';
+          return json(res, 200, { text: String(text), model: data?.model ?? ai.model, tookMs: Date.now() - t0 });
+        } catch (e) {
+          return json(res, 504, { error: e.name === 'AbortError' ? 'Provider timed out' : `Provider unreachable: ${e.message}` });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      /**
+       * Community-wide screening. The on-device Workbench screens *your*
+       * notebook; this screens everything the community has published, so a
+       * custodian can see the state of the shared archive — including items
+       * that reached the server before a rule existed.
+       */
+      if (p === '/api/ai/matrix' && req.method === 'GET') {
+        const approved = store.items.filter((i) => i.status === 'approved');
+        const rows = approved.map((i) => ({
+          id: i.id,
+          title: i.title,
+          kind: i.kind,
+          lang: i.lang,
+          culture: i.culture ?? '',
+          region: i.region ?? '',
+          access: i.access,
+          verification: i.verification ?? 'unverified',
+          endorsements: i.endorsements ?? 0,
+          consent: Boolean(i.consent?.speakerConsented),
+          consentBy: i.consent?.recordedBy ?? '',
+          consentDate: i.consent?.date ?? '',
+          hasTranscript: Boolean(i.transcript),
+          hasTranslation: Boolean(i.translation),
+          words: String(i.transcript ?? i.description ?? '').split(/\s+/).filter(Boolean).length,
+        }));
+        const count = (fn) => rows.filter(fn).length;
+        return json(res, 200, {
+          generatedAt: new Date().toISOString(),
+          total: rows.length,
+          audit: {
+            noConsent: count((r) => !r.consent),
+            noConsentRecorder: count((r) => r.consent && !r.consentBy),
+            noTranscript: count((r) => !r.hasTranscript),
+            noTranslation: count((r) => !r.hasTranslation),
+            unverified: count((r) => r.verification === 'unverified'),
+            custodianVerified: count((r) => r.verification === 'custodian-verified'),
+            publicButUnconsented: count((r) => r.access === 'public' && !r.consent),
+          },
+          byLanguage: rows.reduce((a, r) => ((a[r.lang] = (a[r.lang] ?? 0) + 1), a), {}),
+          byCulture: rows.reduce((a, r) => (r.culture ? ((a[r.culture] = (a[r.culture] ?? 0) + 1), a) : a), {}),
+          rows: rows.slice(0, 500),
+        });
+      }
+
+      /**
+       * Community consensus: how many independent devices attest the same claim,
+       * and where they disagree. This is the one measurement a single phone
+       * cannot make, because it needs the whole approved corpus.
+       */
+      if (p === '/api/ai/consensus' && req.method === 'GET') {
+        const claim = String(url.searchParams.get('claim') ?? '').trim();
+        if (!claim) return json(res, 400, { error: 'claim query parameter is required' });
+        const terms = claim.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 3 && !STOPWORDS.has(t));
+        const approved = store.items.filter((i) => i.status === 'approved');
+        const weight = (i) => ({ 'custodian-verified': 1, 'community-endorsed': 0.72, unverified: 0.4 })[i.verification ?? 'unverified'] ?? 0.4;
+        const evidence = approved
+          .map((i) => {
+            const hay = `${i.title} ${i.description ?? ''} ${i.transcript ?? ''} ${i.translation ?? ''}`.toLowerCase();
+            const matched = terms.filter((t) => hay.includes(t));
+            if (!matched.length) return null;
+            const contrast = /\b(but|however|although|whereas|differs?|varies?|not the same|unlike)\b/.test(hay);
+            return {
+              id: i.id,
+              title: i.title,
+              culture: i.culture ?? '',
+              region: i.region ?? '',
+              lang: i.lang,
+              verification: i.verification ?? 'unverified',
+              speaker: i.speaker ?? '',
+              polarity: contrast ? 'contrast' : 'support',
+              coverage: matched.length / Math.max(1, terms.length),
+              weight: weight(i) * (matched.length / Math.max(1, terms.length)),
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.weight - a.weight);
+        const wSupport = evidence.filter((e) => e.polarity === 'support').reduce((n, e) => n + e.weight, 0);
+        const wContrast = evidence.filter((e) => e.polarity === 'contrast').reduce((n, e) => n + e.weight, 0);
+        const total = wSupport + wContrast;
+        const meter = total ? Math.round((wSupport / total) * 100) : 0;
+        const independent = new Set(evidence.map((e) => e.id)).size;
+        const byCulture = evidence.reduce((a, e) => {
+          const k = e.culture || e.region || 'General';
+          (a[k] ??= { support: 0, contrast: 0, n: 0 });
+          a[k][e.polarity] += 1;
+          a[k].n += 1;
+          return a;
+        }, {});
+        const verdict = !evidence.length ? 'insufficient' : meter >= 85 && independent >= 3 ? 'strong-agreement' : meter >= 65 ? 'agreement' : meter >= 35 ? 'mixed' : 'disagreement';
+        const grade = evidence.some((e) => e.verification === 'custodian-verified') && verdict === 'strong-agreement' ? 'A'
+          : evidence.some((e) => e.verification !== 'unverified') && independent >= 2 ? 'B'
+          : independent >= 2 ? 'C' : 'D';
+        return json(res, 200, {
+          claim,
+          terms,
+          verdict,
+          meter,
+          supportPct: meter,
+          contrastPct: total ? 100 - meter : 0,
+          evidenceGrade: grade,
+          independent,
+          total: evidence.length,
+          corroboration: new Set(evidence.filter((e) => e.speaker).map((e) => `${e.speaker}|${e.region}`)).size,
+          byCulture,
+          evidence: evidence.slice(0, 60),
+        });
+      }
+
       if (p === '/api/stats') {
         const approved = store.items.filter((i) => i.status === 'approved');
         const by = (k) => approved.reduce((acc, i) => ((acc[i[k]] = (acc[i[k]] ?? 0) + 1), acc), {});
@@ -646,5 +852,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(port, host, () => {
     console.log(`DigiHeritage server on http://${host}:${port}${staticDir ? ` (serving ${staticDir})` : ''}`);
     if (process.env.DH_AUTO_APPROVE === '1') console.log('⚠ Auto-approve is ON (demo mode)');
+    const aiCfg = readAiEnv();
+    console.log(
+      aiCfg.endpoint && aiCfg.key
+        ? `🧠 Ingqondo cloud grounding: ${aiCfg.model} via ${aiCfg.endpoint} (answers are re-validated on the device)`
+        : '🧠 Ingqondo cloud grounding: off — running fully on-device (set DH_AI_ENDPOINT + DH_AI_KEY to enable)',
+    );
   });
 }

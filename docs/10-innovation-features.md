@@ -57,6 +57,17 @@ SA competitors from [doc 01](01-market-analysis.md) (Learn Zulu Fast, Ling, Amba
 - **Streak wagers / paid gems.** Beads cannot be bought. The only way to earn them is to learn, preserve or help.
 - **Generative-AI chat in SA languages.** Current models make grammar errors in these languages that learners cannot detect. Scripted conversations stay accurate until custodians can review AI output (see [doc 03 §AI](03-technical-architecture.md)).
 
+  > **Phase 5 revisits this and keeps the refusal.** [Doc 13](13-heritage-intelligence.md)
+  > builds an intelligence layer (Ingqondo) on top of nine researched AI products, but **not**
+  > as a chatbot. The default path is on-device retrieval that can only quote your own archive
+  > and must cite the passage, and it refuses outright when the archive has nothing. The
+  > optional cloud adapter may rephrase retrieved evidence but is **forbidden from composing
+  > any sentence in an SA language** — those languages may appear only inside quotation marks,
+  > copied character-for-character from a supplied passage — and every returned answer is
+  > re-validated on the device before any of it is shown. The condition "until custodians can
+  > review AI output" is therefore met structurally rather than by hand-review, and free-form
+  > generation in SA languages remains excluded. Scripted conversations are unchanged.
+
 ---
 
 ## 3. Bead economy (balance sheet)

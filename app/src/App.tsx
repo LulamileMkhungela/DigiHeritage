@@ -40,6 +40,13 @@ import GroupsHub from './screens/GroupsHub';
 import SocialProfile from './screens/SocialProfile';
 import Messages from './screens/Messages';
 import CeremoniesHub from './screens/CeremoniesHub';
+// Ingqondo — the heritage-intelligence layer (Phase 5).
+import Ingqondo from './screens/Ingqondo';
+import Studio from './screens/Studio';
+import ConsensusBoard from './screens/ConsensusBoard';
+import Workbench from './screens/Workbench';
+import Forge from './screens/Forge';
+import PatternStudio from './screens/PatternStudio';
 import NotificationsModal from './components/NotificationsModal';
 import FacebookLeftSidebar from './components/FacebookLeftSidebar';
 import FacebookRightSidebar from './components/FacebookRightSidebar';
@@ -131,6 +138,8 @@ export default function App() {
     item: 'archive', contribute: 'archive', requests: 'archive', roots: 'archive',
     kitchen: 'archive', indaba: 'archive', write: 'archive',
     games: 'play', circles: 'play', calendar: '', wrapped: '', explore: '',
+    ingqondo: 'ingqondo', studio: 'ingqondo', consensus: 'ingqondo',
+    workbench: 'ingqondo', forge: 'ingqondo', patterns: 'ingqondo',
   };
   const tab = section in TAB_OF ? TAB_OF[section] : section ?? '';
   const lvl = levelFor(progress.xp);
@@ -269,6 +278,26 @@ export default function App() {
       break;
     case 'write':
       screen = <WriteStudio />;
+      break;
+
+    // ------------------------------------------------------------ Ingqondo
+    case 'ingqondo':
+      screen = <Ingqondo />;
+      break;
+    case 'studio':
+      screen = <Studio />;
+      break;
+    case 'consensus':
+      screen = <ConsensusBoard />;
+      break;
+    case 'workbench':
+      screen = <Workbench />;
+      break;
+    case 'forge':
+      screen = <Forge />;
+      break;
+    case 'patterns':
+      screen = <PatternStudio />;
       break;
 
     default:

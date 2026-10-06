@@ -13,6 +13,8 @@ import { ACCESS_INFO } from '../lib/pack';
 import { recordingSupported, useRecorder } from '../lib/audio';
 import { formatDuration, uid } from '../lib/ids';
 import { XP, bump } from '../lib/progress';
+import CopilotPanel from '../components/ai/CopilotPanel';
+import { tidy } from '../lib/ai';
 
 const PROMPTS: Partial<Record<ItemKind, string[]>> = {
   'oral-history': [
@@ -446,6 +448,36 @@ export default function Contribute({ kind: initialKind, phraseId, requestId, per
         )}
         <label>Tags <span className="muted small">(comma separated)</span><input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="wedding, harvest, initiation-free" /></label>
       </section>
+
+      {/* ---- Copilot: grounded writing assistance and pre-publish review */}
+      <CopilotPanel
+        draft={{
+          title,
+          description,
+          transcript,
+          translation,
+          speaker,
+          tags,
+          access,
+          consent: { speakerConsented: consent, recordedBy: profile?.name ?? '', date: new Date().toISOString() },
+          lang,
+          region,
+          kind,
+          audioSeconds: audio?.durationSec,
+        }}
+        onApply={(patch) => {
+          if (patch.transcript !== undefined) setTranscript(patch.transcript);
+          if (patch.description !== undefined) setDescription(patch.description);
+          if (patch.title !== undefined) setTitle(patch.title);
+          if (patch.translation !== undefined) setTranslation(patch.translation);
+          if (patch.speaker !== undefined) setSpeaker(patch.speaker);
+          if (patch.tags !== undefined) setTags(patch.tags);
+        }}
+        onTidy={(field) => {
+          if (field === 'transcript') setTranscript(tidy(transcript));
+          else setDescription(tidy(description));
+        }}
+      />
 
       {/* ---- Access */}
       <section className="card">

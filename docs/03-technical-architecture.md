@@ -155,6 +155,8 @@ Phrase content is keyed by **concept** (`thanks`, `water`…) × **language**. A
 | Translation suggestions | MT for metadata | Labelled machine-translated |
 | Moderation assist | Flags likely spam, PII or possible sacred content for human review | Humans decide. Communities can opt out entirely |
 | Adaptive learning | Already rules-based (Leitner). Later: difficulty prediction from aggregated, anonymised stats | Runs on device where possible |
+| **Heritage intelligence (Phase 5, Ingqondo)** | On-device retrieval over the archive: BM25 + accent-folded/stemmed matching + character n-grams, IDF- and trust-weighted, MMR-reranked. Answers are **extractive and cited**, never generated. See [doc 13](13-heritage-intelligence.md) | Runs on device with **no** model and no network. A refusal is returned when the corpus has no evidence, naming the terms it could not support |
+| Optional cloud rephrasing (Phase 5) | The retrieved passages are sent as a numbered context through a server proxy; the provider key never ships in the PWA bundle | Off by default and badged in the UI. The model may rephrase evidence but **may not compose any sentence in an SA language** — those appear only quoted verbatim from a supplied passage. The device re-validates every citation, sentence, figure and diacritic, and discards the cloud text if validation fails. The server refuses to call the model with an empty context |
 
 **Data sovereignty rule:** community recordings are **never** used to train third-party models without explicit, collective, revocable community consent and benefit-sharing (see [04](04-data-governance-ethics.md)).
 
