@@ -68,7 +68,7 @@ export default function Stories() {
               🦁 Fairytales, Intsomi & Folktales
             </h1>
             <p className="small muted" style={{ margin: '4px 0 0', maxWidth: 660, lineHeight: 1.5 }}>
-              Immerse yourself in authentic South African oral lore. For every tale, choose how you want to experience it: <b>📖 Read the story</b>, <b>🎧 Listen to elder voice narration</b>, or <b>📹 Watch animated video dramatizations</b>!
+              Explore starter stories: <b>read the text</b> or <b>listen with your device’s voice</b>. Video is only available where a recording has been supplied.
             </p>
           </div>
 
@@ -82,7 +82,7 @@ export default function Stories() {
         </div>
 
         {/* Search & Filter Bar */}
-        <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ marginTop: 18, display: 'flex', flexDirection: 'row', gap: 10 }}>
           <div className="fb-search-pill" style={{ maxWidth: '100%', height: 42 }}>
             <span className="fb-search-icon">🔍</span>
             <input
@@ -125,7 +125,7 @@ export default function Stories() {
       </section>
 
       {/* Stories Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
         {filteredStories.map((s) => {
           const isDone = progress.completedStories.includes(s.id);
           return (
@@ -134,7 +134,7 @@ export default function Stories() {
               className="fb-card"
               style={{
                 display: 'flex',
-                flexDirection: 'column',
+                flexDirection: 'row',
                 justifyContent: 'space-between',
                 padding: '18px 20px',
                 borderRadius: 12,
@@ -225,7 +225,7 @@ export default function Stories() {
                       fontWeight: 700,
                       padding: '6px 4px',
                       display: 'flex',
-                      flexDirection: 'column',
+                      flexDirection: 'row',
                       alignItems: 'center',
                       gap: 2,
                     }}
@@ -237,7 +237,7 @@ export default function Stories() {
                   <button
                     className="btn small"
                     onClick={() => openModal(s, 'listen')}
-                    title="Listen to voice narration"
+                    title="Listen using your device voice"
                     style={{
                       background: '#fef3c7',
                       color: '#92400e',
@@ -246,7 +246,7 @@ export default function Stories() {
                       fontWeight: 700,
                       padding: '6px 4px',
                       display: 'flex',
-                      flexDirection: 'column',
+                      flexDirection: 'row',
                       alignItems: 'center',
                       gap: 2,
                     }}
@@ -258,7 +258,7 @@ export default function Stories() {
                   <button
                     className="btn small"
                     onClick={() => openModal(s, 'video')}
-                    title="Watch animated video dramatization"
+                    title="Check video availability"
                     style={{
                       background: '#fee2e2',
                       color: '#991b1b',
@@ -267,13 +267,13 @@ export default function Stories() {
                       fontWeight: 700,
                       padding: '6px 4px',
                       display: 'flex',
-                      flexDirection: 'column',
+                      flexDirection: 'row',
                       alignItems: 'center',
                       gap: 2,
                     }}
                   >
                     <span style={{ fontSize: '1.1rem' }}>📹</span>
-                    <span>Video</span>
+                    <span>Video info</span>
                   </button>
                 </div>
 
@@ -301,7 +301,7 @@ export default function Stories() {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
           {community.map((i) => (
             <div
               key={i.id}

@@ -94,6 +94,7 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
 
     await saveGroup(newGroup);
     setShowCreateGroup(false);
+    setNewGroupName(''); setNewGroupHandle(''); setNewGroupDesc('');
     setSelectedGroupId(grpId);
     toast(`Created group “${newGroupName}”!`, '🎉');
   };
@@ -123,6 +124,7 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
 
     await saveCollection(newCol);
     setShowCreateCol(false);
+    setNewColTitle(''); setNewColDesc('');
     setSelectedColId(colId);
     toast(`Created collection “${newColTitle}”!`, '📁');
   };
@@ -181,14 +183,14 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
         </section>
 
         {/* Group Subtabs */}
-        <div className="tab-pills">
-          <button className={groupSubTab === 'items' ? 'active' : ''} onClick={() => setGroupSubTab('items')}>
+        <div className="tab-pills group-detail-tabs" aria-label="Group sections">
+          <button aria-pressed={groupSubTab === 'items'} className={groupSubTab === 'items' ? 'active' : ''} onClick={() => setGroupSubTab('items')}>
             📁 Grouped Items ({groupItems.length})
           </button>
-          <button className={groupSubTab === 'feed' ? 'active' : ''} onClick={() => setGroupSubTab('feed')}>
+          <button aria-pressed={groupSubTab === 'feed'} className={groupSubTab === 'feed' ? 'active' : ''} onClick={() => setGroupSubTab('feed')}>
             💬 Group Feed
           </button>
-          <button className={groupSubTab === 'members' ? 'active' : ''} onClick={() => setGroupSubTab('members')}>
+          <button aria-pressed={groupSubTab === 'members'} className={groupSubTab === 'members' ? 'active' : ''} onClick={() => setGroupSubTab('members')}>
             👥 Community & Rules
           </button>
         </div>
@@ -196,7 +198,7 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
         {/* SUBTAB: GROUPED ITEMS */}
         {groupSubTab === 'items' && (
           <section className="stack-sm">
-            <div className="row between items-center">
+            <div className="row between items-center group-detail-actions">
               <h3>Grouped Cultural Items</h3>
               <button
                 className="btn primary small"
@@ -279,8 +281,9 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
               </button>
             </div>
             <p className="muted small text-center" style={{ padding: '20px' }}>
-              Check out the Kraal feed filter <b>“Groups (Izizwe)”</b> to see all live conversations!
+              Group posts are saved on this device. Open the community feed to browse posts.
             </p>
+            <button className="btn small" onClick={() => go('feed')}>Open community feed</button>
           </section>
         )}
 
@@ -350,7 +353,7 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
           <p style={{ marginTop: '8px' }}>{activeCol.description}</p>
         </section>
 
-        <div className="row between items-center">
+        <div className="row between items-center group-detail-actions">
           <h3>Items Grouped in this Anthology ({colItems.length})</h3>
           <button className="btn primary small" onClick={() => go('archive')}>
             ＋ Add More Items from Archive
@@ -402,112 +405,55 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
   // ---------------------------------------------------------------- RENDER: HUBS OVERVIEW
   return (
     <div className="stack groups-hub-screen">
-      <section className="card fb-page-header-card">
-        <div className="row between items-center wrap-sm" style={{ marginBottom: 12 }}>
-          <div>
-            <h1 className="fb-page-header-title">👥 Groups & Collections</h1>
-            <p className="fb-page-header-subtitle" style={{ marginBottom: 0 }}>
-              Join cultural communities, curate personal anthologies, and group heritage items.
-            </p>
-          </div>
-          <div className="row gap-xs">
-            <button className="btn primary small" onClick={() => (activeTab === 'groups' ? setShowCreateGroup(true) : setShowCreateCol(true))}>
-              {activeTab === 'groups' ? '＋ Create Group' : '＋ New Collection'}
-            </button>
-          </div>
-        </div>
-
-        {/* Main Switcher: Communities vs Collections */}
-        <div className="tab-pills main-groups-switcher" style={{ marginTop: 8 }}>
-          <button className={activeTab === 'groups' ? 'active' : ''} onClick={() => setActiveTab('groups')}>
-            👥 Cultural Communities ({groups.length})
-          </button>
-          <button className={activeTab === 'collections' ? 'active' : ''} onClick={() => setActiveTab('collections')}>
-            📁 Curated Collections ({collections.length})
+      <section className="groups-intro" aria-labelledby="groups-title">
+        <div className="groups-intro-top">
+          <div><h1 id="groups-title">Groups &amp; Collections</h1><p>Find a group or keep your favourite heritage items together.</p></div>
+          <button className="btn primary small groups-create" onClick={() => (activeTab === 'groups' ? setShowCreateGroup(true) : setShowCreateCol(true))}>
+            {activeTab === 'groups' ? '+ Create group' : '+ Create collection'}
           </button>
         </div>
+        <div className="main-groups-switcher" role="group" aria-label="Browse groups or collections">
+          <button aria-pressed={activeTab === 'groups'} className={activeTab === 'groups' ? 'active' : ''} onClick={() => setActiveTab('groups')}>
+            Groups <span>{groups.length}</span>
+          </button>
+          <button aria-pressed={activeTab === 'collections'} className={activeTab === 'collections' ? 'active' : ''} onClick={() => setActiveTab('collections')}>
+            Collections <span>{collections.length}</span>
+          </button>
+        </div>
+        <p className="groups-local-note">Sample communities and collections · Changes stay on this device.</p>
       </section>
 
-      {/* TAB: CULTURAL COMMUNITIES */}
       {activeTab === 'groups' && (
-        <section className="stack-sm">
-          <div className="row between items-center">
-            <div>
-              <h3>Indigenous Cultural Groups (Izizwe)</h3>
-              <p className="muted small">Join groups dedicated to preserving specific cultural domains and regions.</p>
-            </div>
-          </div>
-
-          <div className="grid2">
+        <section className="groups-list-section" aria-labelledby="community-heading">
+          <div className="groups-list-heading"><h2 id="community-heading">Explore groups</h2><p>Open a group to see its items and details.</p></div>
+          <div className="community-list">
             {groups.map((grp) => (
-              <div
-                key={grp.id}
-                className="card group-card"
-                onClick={() => setSelectedGroupId(grp.id)}
-                role="button"
-              >
-                <div className="group-card-top row between items-center">
-                  <span className="big-emoji">{grp.emoji}</span>
-                  <button
-                    className={`btn small ${grp.isJoined ? '' : 'primary'}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleJoinGroup(grp.id);
-                    }}
-                  >
-                    {grp.isJoined ? 'Joined ✓' : 'Join (+10 beads)'}
-                  </button>
-                </div>
-                <h4>{grp.name}</h4>
-                <span className="small muted">{grp.handle} · {grp.membersCount} members</span>
-                <p className="small muted clamp2">{grp.description}</p>
-                <div className="row between items-center" style={{ marginTop: 'auto', paddingTop: '10px' }}>
-                  <span className="small tag-pill">{grp.culture}</span>
-                  <span className="link small">Open Group →</span>
-                </div>
-              </div>
+              <article className="community-row" key={grp.id}>
+                <button className="community-open" onClick={() => setSelectedGroupId(grp.id)}>
+                  <span className="community-avatar" aria-hidden="true">{grp.emoji}</span>
+                  <span className="community-copy"><strong>{grp.name}</strong><small>{grp.handle} · {grp.membersCount} members</small><span>{grp.description}</span><span className="community-open-hint">View group →</span></span>
+                </button>
+                <button className={`community-join ${grp.isJoined ? 'joined' : ''}`} aria-label={`${grp.isJoined ? 'Leave' : 'Join'} ${grp.name}`} aria-pressed={grp.isJoined} onClick={() => toggleJoinGroup(grp.id)}>
+                  {grp.isJoined ? 'Joined ✓' : 'Join'}
+                </button>
+              </article>
             ))}
           </div>
         </section>
       )}
 
-      {/* TAB: CURATED COLLECTIONS */}
       {activeTab === 'collections' && (
-        <section className="stack-sm">
-          <div className="row between items-center">
-            <div>
-              <h3>Curated Collections & Bundles (Izikhwama)</h3>
-              <p className="muted small">Group recipes, games, poetry and oral histories into custom anthologies.</p>
-            </div>
-            <button className="btn primary small" onClick={() => setShowCreateCol(true)}>
-              ＋ New Collection
-            </button>
-          </div>
-
-          <div className="grid2">
+        <section className="groups-list-section" aria-labelledby="collections-heading">
+          <div className="groups-list-heading"><h2 id="collections-heading">Collections</h2><p>Keep stories, recipes and other items together.</p></div>
+          <div className="community-list">
             {collections.map((col) => {
               const count = col.itemIds?.length || 0;
-              return (
-                <div
-                  key={col.id}
-                  className="card col-card"
-                  onClick={() => setSelectedColId(col.id)}
-                  role="button"
-                >
-                  <div className="row between items-center">
-                    <span className="big-emoji">{col.emoji}</span>
-                    <span className="tag-pill">{col.category || 'mixed'}</span>
-                  </div>
-                  <h4>{col.title}</h4>
-                  <p className="small muted clamp2">{col.description}</p>
-                  <div className="row between items-center" style={{ marginTop: 'auto', paddingTop: '10px' }}>
-                    <span className="small muted">
-                      {count} item{count === 1 ? '' : 's'} · by {col.createdBy.name}
-                    </span>
-                    <span className="link small">Open Anthology →</span>
-                  </div>
-                </div>
-              );
+              return <article className="community-row" key={col.id}>
+                <button className="community-open" onClick={() => setSelectedColId(col.id)}>
+                  <span className="community-avatar" aria-hidden="true">{col.emoji}</span>
+                  <span className="community-copy"><strong>{col.title}</strong><small>{count} item{count === 1 ? '' : 's'} · by {col.createdBy.name}</small><span>{col.description}</span><span className="community-open-hint">View collection →</span></span>
+                </button>
+              </article>;
             })}
           </div>
         </section>
@@ -519,12 +465,12 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Create Group">
             <div className="modal-head">
               <h3>Create Cultural Community</h3>
-              <button className="icon-btn" onClick={() => setShowCreateGroup(false)}>✕</button>
+              <button type="button" className="icon-btn" aria-label="Close create group" onClick={() => setShowCreateGroup(false)}>✕</button>
             </div>
             <form onSubmit={handleCreateGroup} className="modal-body stack-sm">
               <div className="form-group">
-                <label>Group Name</label>
-                <input
+                <label htmlFor="group-name">Group Name</label>
+                <input id="group-name"
                   type="text"
                   required
                   placeholder="e.g. Free State Blanket Keepers"
@@ -533,8 +479,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
                 />
               </div>
               <div className="form-group">
-                <label>Handle</label>
-                <input
+                <label htmlFor="group-handle">Handle</label>
+                <input id="group-handle"
                   type="text"
                   placeholder="@blanket_keepers"
                   value={newGroupHandle}
@@ -542,8 +488,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
                 />
               </div>
               <div className="form-group">
-                <label>Description</label>
-                <textarea
+                <label htmlFor="group-desc">Description</label>
+                <textarea id="group-desc"
                   rows={3}
                   placeholder="What is this community circle dedicated to?"
                   value={newGroupDesc}
@@ -552,8 +498,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
               </div>
               <div className="grid2">
                 <div className="form-group">
-                  <label>Icon Emoji</label>
-                  <input
+                  <label htmlFor="group-emoji">Icon Emoji</label>
+                  <input id="group-emoji"
                     type="text"
                     maxLength={4}
                     value={newGroupEmoji}
@@ -561,8 +507,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
                   />
                 </div>
                 <div className="form-group">
-                  <label>Culture / Tribe</label>
-                  <select value={newGroupCulture} onChange={(e) => setNewGroupCulture(e.target.value)}>
+                  <label htmlFor="group-culture">Culture / Tribe</label>
+                  <select id="group-culture" value={newGroupCulture} onChange={(e) => setNewGroupCulture(e.target.value)}>
                     {CULTURES.map((c) => (
                       <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>
                     ))}
@@ -584,12 +530,12 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Create Collection">
             <div className="modal-head">
               <h3>Create Curated Collection</h3>
-              <button className="icon-btn" onClick={() => setShowCreateCol(false)}>✕</button>
+              <button type="button" className="icon-btn" aria-label="Close create collection" onClick={() => setShowCreateCol(false)}>✕</button>
             </div>
             <form onSubmit={handleCreateCollection} className="modal-body stack-sm">
               <div className="form-group">
-                <label>Collection Title</label>
-                <input
+                <label htmlFor="collection-title">Collection Title</label>
+                <input id="collection-title"
                   type="text"
                   required
                   placeholder="e.g. Grandma’s Warm Stews & Breads"
@@ -598,8 +544,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
                 />
               </div>
               <div className="form-group">
-                <label>Description</label>
-                <textarea
+                <label htmlFor="collection-desc">Description</label>
+                <textarea id="collection-desc"
                   rows={3}
                   placeholder="Describe this curated bundle of heritage treasures…"
                   value={newColDesc}
@@ -608,8 +554,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
               </div>
               <div className="grid2">
                 <div className="form-group">
-                  <label>Emoji Icon</label>
-                  <input
+                  <label htmlFor="collection-emoji">Emoji Icon</label>
+                  <input id="collection-emoji"
                     type="text"
                     maxLength={4}
                     value={newColEmoji}
@@ -617,8 +563,8 @@ export default function GroupsHub({ initialGroupId, initialColId }: GroupsHubPro
                   />
                 </div>
                 <div className="form-group">
-                  <label>Category Domain</label>
-                  <select value={newColCategory} onChange={(e) => setNewColCategory(e.target.value as never)}>
+                  <label htmlFor="collection-category">Category Domain</label>
+                  <select id="collection-category" value={newColCategory} onChange={(e) => setNewColCategory(e.target.value as never)}>
                     <option value="mixed">Mixed / All</option>
                     {CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>

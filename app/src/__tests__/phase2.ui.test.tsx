@@ -29,7 +29,7 @@ function typeWord(word: string) {
   fireEvent.keyDown(window, { key: 'Enter' });
 }
 
-const beads = () => Number(document.querySelector('.topbar')!.textContent!.match(/📿 (\d+)/)![1]);
+const beads = () => Number(document.querySelector('.header-beads')!.textContent!.match(/📿 (\d+)/)![1]);
 
 describe('phase 2 features (click-through)', () => {
   it('plays every new feature end to end', async () => {
@@ -40,11 +40,11 @@ describe('phase 2 features (click-through)', () => {
     fireEvent.click(screen.getByText('Start learning'));
     expect(await screen.findByText('Molo, Thandi!')).toBeTruthy();
 
-    // ---- home: quests, calendar prompt, tabs
+    await goto('#/today');
+    // ---- daily quests, calendar prompt
     expect(screen.getByText(/Daily quests/)).toBeTruthy();
     expect(screen.getByText(/Complete all 3 quests/)).toBeTruthy();
     expect(document.querySelector('.heritage-day')).toBeTruthy();
-    expect(screen.getByText('Play')).toBeTruthy();
     const startBeads = beads();
 
     // ---- Igama: one wrong guess, then the right word
@@ -169,7 +169,7 @@ describe('phase 2 features (click-through)', () => {
     }
 
     // ---- quests progressed today (puzzle/convo/ask/roots/picture all bump counters)
-    await goto('#/');
+    await goto('#/today');
     const quests = Array.from(document.querySelectorAll('.quest'));
     expect(quests.length).toBe(3);
     const claimable = quests.map((q) => q.querySelector('button.btn')).filter((b): b is HTMLButtonElement => !!b && !b.disabled);

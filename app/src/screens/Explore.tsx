@@ -273,7 +273,7 @@ export default function Explore({ cultureId }: { cultureId?: string }) {
         </div>
       </section>
 
-      <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+      <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }}>
         {filtered.map((c) => (
           <button
             key={c.id}

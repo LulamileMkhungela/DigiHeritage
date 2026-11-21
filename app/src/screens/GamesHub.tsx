@@ -268,7 +268,7 @@ export default function GamesHub({ gameId }: { gameId?: string }) {
                 gap: 6,
               }}
             >
-              <span>🎧</span> Listen to Audio Commentary
+              <span>🎧</span> Listen to the rules
             </button>
             <button
               className="btn small"
@@ -283,7 +283,7 @@ export default function GamesHub({ gameId }: { gameId?: string }) {
                 gap: 6,
               }}
             >
-              <span>📹</span> Watch Visual Play Demo
+              <span>📹</span> Check video availability
             </button>
           </div>
         </section>
@@ -580,7 +580,7 @@ export default function GamesHub({ gameId }: { gameId?: string }) {
       </section>
 
       {/* Grid of Games */}
-      <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+      <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
         {filtered.map((g) => (
           <div
             key={g.id}
@@ -649,7 +649,7 @@ export default function GamesHub({ gameId }: { gameId?: string }) {
                   e.stopPropagation();
                   setActiveMediaItem({ item: gameToMediaItem(g), mode: 'listen' });
                 }}
-                title="Listen to audio commentary"
+                title="Listen to rules using your device voice"
                 style={{
                   padding: '6px 4px',
                   fontSize: '0.82rem',
@@ -671,7 +671,7 @@ export default function GamesHub({ gameId }: { gameId?: string }) {
                   e.stopPropagation();
                   setActiveMediaItem({ item: gameToMediaItem(g), mode: 'video' });
                 }}
-                title="Watch demonstration video"
+                title="Check video availability"
                 style={{
                   padding: '6px 4px',
                   fontSize: '0.82rem',
@@ -685,7 +685,7 @@ export default function GamesHub({ gameId }: { gameId?: string }) {
                   gap: 4,
                 }}
               >
-                <span>📹</span> Video
+                <span>📹</span> Video info
               </button>
             </div>
           </div>

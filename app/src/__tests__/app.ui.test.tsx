@@ -55,8 +55,8 @@ describe('DigiHeritage app (smoke)', () => {
       fireEvent.click(await screen.findByText('Continue'));
     }
     expect(screen.getByText('Perfect!')).toBeTruthy();
-    expect(document.querySelector('.topbar')!.textContent).toMatch(/\d+ XP/);
-    expect(document.querySelector('.topbar')!.textContent).not.toMatch(/ 0 XP/);
+    expect(document.querySelector('.mobile-header')!.textContent).toMatch(/\d+ XP/);
+    expect(document.querySelector('.mobile-header')!.textContent).not.toMatch(/ 0 XP/);
 
     // ---- screens
     const checks: [string, string | RegExp][] = [

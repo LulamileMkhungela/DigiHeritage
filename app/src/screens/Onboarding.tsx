@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Button, TextField } from '@mui/material';
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { useApp } from '../state/store';
 import { LANGUAGES, STARTER_LANGS } from '../content/languages';
 import type { LangCode } from '../types';
@@ -11,111 +14,12 @@ export default function Onboarding() {
   const [homeLang, setHome] = useState<LangCode>('zu');
   const [learningLang, setLearning] = useState<LangCode>('xh');
   const [goal, setGoal] = useState(50);
-
-  const finish = () =>
-    saveProfile({
-      deviceId: uid('dev'),
-      name: name.trim() || 'Friend',
-      homeLang,
-      learningLang,
-      dailyGoal: goal,
-      custodian: false,
-      createdAt: new Date().toISOString(),
-    });
-
-  return (
-    <div className="onboarding fb-onboarding-wrap" style={{ maxWidth: 580, margin: '30px auto', padding: '0 16px' }}>
-      {step === 0 && (
-        <section className="fb-card hero fb-onboarding-card" style={{ textAlign: 'center', padding: '36px 28px' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 68, height: 68, borderRadius: '50%', background: 'var(--fb-primary)', color: '#fff', fontSize: '2.5rem', fontWeight: 900, margin: '0 auto 16px', boxShadow: '0 4px 12px rgba(158, 61, 27, 0.3)' }}>
-            d
-          </div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--fb-text)', marginBottom: 8 }}>
-            DigiHeritage
-          </h1>
-          <p className="eyebrow" style={{ color: 'var(--fb-primary)', marginBottom: 12 }}>
-            The South African Cultural Social Network
-          </p>
-          <p style={{ fontSize: '1rem', color: 'var(--fb-muted)', lineHeight: 1.5, marginBottom: 24, maxWidth: 460, margin: '0 auto 24px' }}>
-            Connect with elders, celebrate customary <b>Lobola & wedding ceremonies</b>, read indigenous <b>books & poetry</b>, cook authentic <b>traditional recipes</b>, and play <b>indigenous games</b>.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 360, margin: '0 auto' }}>
-            <button
-              className="btn primary big"
-              onClick={() => {
-                saveProfile({
-                  deviceId: uid('dev'),
-                  name: 'Sipho Zulu',
-                  handle: '@sipho_zulu',
-                  clan: 'Mntungwa, Mbulazi kaMabhedla',
-                  homeLang: 'zu',
-                  learningLang: 'xh',
-                  dailyGoal: 50,
-                  custodian: true,
-                  createdAt: new Date().toISOString(),
-                });
-              }}
-              style={{ background: 'var(--fb-primary)', color: '#fff', height: 46, borderRadius: 8, fontSize: '1rem', fontWeight: 700 }}
-            >
-              🚀 Explore The Kraal (Instant Preview)
-            </button>
-            <button
-              className="btn big"
-              onClick={() => setStep(1)}
-              style={{ background: '#e4e6eb', color: '#050505', height: 42, borderRadius: 8, fontSize: '0.95rem', fontWeight: 600, border: 'none' }}
-            >
-              Get started
-            </button>
-          </div>
-        </section>
-      )}
-      {step === 1 && (
-        <section className="fb-card fb-onboarding-card" style={{ padding: '28px 24px' }}>
-          <h2 style={{ fontSize: '1.4rem', margin: '0 0 12px' }}>What should we call you?</h2>
-          <input className="input" autoFocus placeholder="Your name or nickname" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} style={{ width: '100%', marginBottom: 8 }} />
-          <p className="muted small" style={{ marginBottom: 20 }}>Your name is stored only on this phone. It is shown as “recorded by” on items you choose to share.</p>
-          <h3 style={{ fontSize: '1.1rem', margin: '0 0 10px' }}>Which language do you speak at home?</h3>
-          <div className="chip-grid" style={{ marginBottom: 24 }}>
-            {LANGUAGES.map((l) => (
-              <button key={l.code} className={`chip ${homeLang === l.code ? 'on' : ''}`} onClick={() => setHome(l.code)}>
-                {l.name}
-              </button>
-            ))}
-          </div>
-          <button className="btn primary big" onClick={() => setStep(2)} style={{ width: '100%', background: 'var(--fb-primary)', color: '#fff', borderRadius: 8 }}>Next</button>
-        </section>
-      )}
-      {step === 2 && (
-        <section className="fb-card fb-onboarding-card" style={{ padding: '28px 24px' }}>
-          <h2 style={{ fontSize: '1.4rem', margin: '0 0 12px' }}>Which language would you like to explore?</h2>
-          <div className="lang-cards" style={{ marginBottom: 16 }}>
-            {STARTER_LANGS.map((l) => (
-              <button key={l.code} className={`lang-card ${learningLang === l.code ? 'on' : ''}`} style={{ ['--lc' as string]: l.color }} onClick={() => setLearning(l.code)}>
-                <span className="lang-greet">{l.greeting}</span>
-                <span className="lang-name">{l.name}</span>
-                <span className="muted small">{l.homePct}% speak it at home</span>
-              </button>
-            ))}
-          </div>
-          <p className="muted small" style={{ marginBottom: 16 }}>More languages (Xitsonga, siSwati, Tshivenḓa, isiNdebele, SASL) are being built with community contributors.</p>
-          <h3 style={{ fontSize: '1.1rem', margin: '0 0 10px' }}>Daily cultural goal</h3>
-          <div className="chip-grid" style={{ marginBottom: 24 }}>
-            {[
-              [30, 'Casual · 5 min'],
-              [50, 'Regular · 10 min'],
-              [100, 'Serious · 20 min'],
-            ].map(([xp, label]) => (
-              <button key={xp} className={`chip ${goal === xp ? 'on' : ''}`} onClick={() => setGoal(xp as number)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="row" style={{ gap: 12 }}>
-            <button className="btn ghost" onClick={() => setStep(1)} style={{ borderRadius: 8 }}>Back</button>
-            <button className="btn primary big grow" onClick={finish} style={{ background: 'var(--fb-primary)', color: '#fff', borderRadius: 8 }}>Start learning</button>
-          </div>
-        </section>
-      )}
-    </div>
-  );
+  const finish = (preview = false) => saveProfile({ deviceId: uid('dev'), name: preview ? 'Friend' : name.trim() || 'Friend', homeLang, learningLang, dailyGoal: goal, custodian: false, createdAt: new Date().toISOString() });
+  return <div className="onboarding-page"><div className="onboarding-inner">
+    <div className="onboard-brand"><span className="brand-mark">d<span>.</span></span><span>Digi<span>Heritage</span></span></div>
+    {step === 0 ? <div className="onboard-layout"><div className="onboard-photo"><div className="photo-caption">A PLACE FOR OUR STORIES <span>01 / 03</span></div></div><div className="onboard-copy"><span className="overline">WELCOME TO DIGIHERITAGE</span><h1>Culture is a story we share.</h1><p>Learn a language, discover traditions and keep the stories that matter close.</p><div className="onboard-actions"><Button variant="contained" disableElevation endIcon={<ArrowForwardRounded />} onClick={() => setStep(1)}>Get started</Button><Button variant="text" onClick={() => finish(true)}>Explore the app</Button></div><div className="onboard-footnote"><span>✳</span><p>Made for connection.<br />Designed to work offline.</p></div></div></div> : <div className="onboard-form">
+      <button className="back-link" onClick={() => setStep(step - 1)}><ArrowBackRounded fontSize="small" /> Back</button><div className="step-indicator">GETTING STARTED <span>0{step} / 02</span></div><div className="step-bars"><span className="active" /><span className={step === 2 ? 'active' : ''} /></div>
+      {step === 1 ? <><h1>Let’s get to know you.</h1><p>Make this space your own. You can change your choices later.</p><label className="field-label" htmlFor="profile-name">What should we call you?</label><TextField id="profile-name" fullWidth placeholder="Your name or nickname" value={name} onChange={e => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} /><p className="field-hint">Your name is stored on this device and shown on items you choose to share.</p><h2>Which language do you speak at home?</h2><div className="choice-grid">{LANGUAGES.map(l => <button key={l.code} className={homeLang === l.code ? 'chosen' : ''} onClick={() => setHome(l.code)} aria-pressed={homeLang === l.code}>{l.name}</button>)}</div><Button variant="contained" disableElevation fullWidth endIcon={<ArrowForwardRounded />} onClick={() => setStep(2)}>Next</Button></> : <><h1>What would you like to learn?</h1><p>Choose a language to start with. You can switch at any time.</p><div className="language-choices">{STARTER_LANGS.map(l => <button key={l.code} className={learningLang === l.code ? 'chosen' : ''} onClick={() => setLearning(l.code)} aria-pressed={learningLang === l.code}><span><strong>{l.name}</strong><small>{l.greeting}</small></span><span className="choice-radio" /></button>)}</div><h2>Set a daily goal</h2><div className="choice-grid">{[[30, 'Casual · 5 min'], [50, 'Regular · 10 min'], [100, 'Focused · 20 min']].map(([xp, label]) => <button key={xp} className={goal === xp ? 'chosen' : ''} onClick={() => setGoal(xp as number)} aria-pressed={goal === xp}>{label}</button>)}</div><Button variant="contained" disableElevation fullWidth endIcon={<ArrowForwardRounded />} onClick={() => finish()}>Start learning</Button></>}
+    </div>}
+  </div></div>;
 }

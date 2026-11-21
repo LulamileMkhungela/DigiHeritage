@@ -101,7 +101,7 @@ export default function StoryReader({ id }: { id: string }) {
             onClick={() => setMediaModalMode('video')}
             style={{ fontWeight: 600, background: '#fee2e2', color: '#991b1b', borderColor: '#fecaca' }}
           >
-            📹 Watch (Video)
+            📹 Video info
           </button>
         </div>
       </div>
@@ -145,14 +145,14 @@ export default function StoryReader({ id }: { id: string }) {
               onClick={() => setMediaModalMode('listen')}
               style={{ background: '#fef3c7', color: '#92400e' }}
             >
-              🎧 Listen to Elder Narration
+              🎧 Listen with device voice
             </button>
             <button
               className="chip"
               onClick={() => setMediaModalMode('video')}
               style={{ background: '#fee2e2', color: '#991b1b' }}
             >
-              📹 Watch Video Stage
+              📹 Check video availability
             </button>
           </div>
 

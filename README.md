@@ -73,6 +73,10 @@ Research, competitor matrix and honest limits: [docs/10](docs/10-innovation-feat
 Cultural research, sources, and protocols: [docs/11](docs/11-cultural-expansion.md).
 
 
+## Mobile interface and release status
+
+The app now has a mobile-first MUI shell, bottom navigation, onboarding and discovery dashboard. It is still a web PWA and **not yet ready for App Store or Google Play submission**. See the [mobile release readiness checklist](docs/14-mobile-release-readiness.md) for security, moderation, privacy and native packaging blockers.
+
 ## Quick start
 
 ```bash

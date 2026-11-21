@@ -80,7 +80,7 @@ export default function Library() {
           <div>
             <h1 className="fb-page-header-title">📚 The Heritage Library</h1>
             <p className="fb-page-header-subtitle" style={{ marginBottom: 0 }}>
-              Classic public-domain literature, modern African philosophy & poetry — choose to Read, Listen, or Watch!
+              Browse literature and poetry. Read or use your device’s voice; video is available only when a recording has been supplied.
             </p>
           </div>
           <div className="row gap-xs">
@@ -129,7 +129,7 @@ export default function Library() {
 
       {/* Works Grid */}
       {filteredWorks.length > 0 && (
-        <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+        <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
           {filteredWorks.map((w) => {
             const rd = readingStateFor(w.id);
             const totalCh = w.chapters.length;
@@ -211,7 +211,7 @@ export default function Library() {
                   <button
                     className="btn small"
                     onClick={() => openMediaModal(w, 'listen')}
-                    title="Listen to audio recitation / narration"
+                    title="Listen using your device voice"
                     style={{
                       padding: '6px 4px',
                       fontSize: '0.82rem',
@@ -230,7 +230,7 @@ export default function Library() {
                   <button
                     className="btn small"
                     onClick={() => openMediaModal(w, 'video')}
-                    title="Watch visual dramatization video"
+                    title="Check video availability"
                     style={{
                       padding: '6px 4px',
                       fontSize: '0.82rem',
@@ -244,7 +244,7 @@ export default function Library() {
                       gap: 4,
                     }}
                   >
-                    <span>📹</span> Video
+                    <span>📹</span> Video info
                   </button>
                 </div>
               </div>

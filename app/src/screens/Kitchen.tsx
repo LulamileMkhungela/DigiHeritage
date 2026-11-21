@@ -356,7 +356,7 @@ export default function Kitchen({ recipeId }: { recipeId?: string }) {
         </div>
       </section>
 
-      <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+      <div className="kind-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }}>
         {filtered.map((r) => (
           <button key={r.id} className="kind" onClick={() => go(`kitchen/${r.id}`)}>
             <div className="row between">

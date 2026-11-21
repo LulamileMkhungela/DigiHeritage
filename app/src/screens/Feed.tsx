@@ -34,7 +34,7 @@ export default function Feed() {
   if (!profile) return null;
 
   // Active Feed tab
-  const [feedTab, setFeedTab] = useState<'foryou' | 'groups' | 'following' | 'trending' | 'path'>('foryou');
+  const [feedTab, setFeedTab] = useState<'foryou' | 'groups' | 'following' | 'trending' | 'path'>('path');
   const [activeStoryIdx, setActiveStoryIdx] = useState<number | null>(null);
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
