@@ -33,7 +33,7 @@ export default function Profile() {
   };
 
   return (
-    <div className="stack">
+    <div className="stack profile-screen">
       <section className="card profile-head">
         <button className="avatar bead" onClick={() => go('shop')} title="Edit your beadwork avatar"><BeadAvatar grid={progress.avatar} size={64} /></button>
         <div className="grow">

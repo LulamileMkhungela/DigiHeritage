@@ -13,7 +13,7 @@ export default function Learn() {
   const m = mastery(progress, phrases);
 
   return (
-    <div className="stack">
+    <div className="stack learn-screen">
       <div className="lang-switch" role="tablist" aria-label="Language">
         {STARTER_LANGS.map((l) => (
           <button

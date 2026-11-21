@@ -36,6 +36,7 @@ describe('Social Media App & Item Grouping (comprehensive click-through)', () =>
     await wait(50);
 
     // 1. ---- THE KRAAL SOCIAL FEED
+    await goto('#/feed');
     expect(await screen.findByText(/The Kraal/)).toBeDefined();
     expect(screen.getByText(/Our living South African cultural feed/)).toBeDefined();
 
@@ -111,11 +112,11 @@ describe('Social Media App & Item Grouping (comprehensive click-through)', () =>
     expect(screen.getByText('Township Indigenous Games League')).toBeDefined();
 
     // Join a cultural community group
-    const joinBtns = screen.getAllByText(/Join \(\+10 beads\)/);
-    if (joinBtns.length > 0) {
-      fireEvent.click(joinBtns[0]);
-      await wait(30);
-    }
+    const joinButton = screen.getAllByRole('button', { name: /^Join / })[0];
+    const groupName = joinButton.getAttribute('aria-label')!.replace(/^Join /, '');
+    fireEvent.click(joinButton);
+    await wait(30);
+    expect(screen.getByRole('button', { name: `Leave ${groupName}` }).getAttribute('aria-pressed')).toBe('true');
 
     // Open a group detail
     fireEvent.click(screen.getByText('Township Indigenous Games League'));
@@ -128,7 +129,7 @@ describe('Social Media App & Item Grouping (comprehensive click-through)', () =>
     await wait(30);
 
     // Switch to Curated Collections tab
-    fireEvent.click(screen.getByText(/Curated Collections/));
+    fireEvent.click(screen.getByRole('button', { name: /Collections/ }));
     await wait(30);
     expect(screen.getByText('Gogo Nomsa’s Sunday Feast')).toBeDefined();
     expect(screen.getByText('90s Kasi Street Games: Rules & Nostalgia')).toBeDefined();
@@ -138,6 +139,20 @@ describe('Social Media App & Item Grouping (comprehensive click-through)', () =>
     await wait(30);
     expect(screen.getByText(/Curated by/)).toBeDefined();
     expect(screen.getByText('Umngqusho (samp and beans)')).toBeDefined();
+
+    // Creation remains usable through the compact overview and labelled form controls.
+    fireEvent.click(screen.getByText('← Back to All Collections'));
+    fireEvent.click(screen.getByRole('button', { name: /^Groups / }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Create group' }));
+    fireEvent.change(screen.getByLabelText('Group Name'), { target: { value: 'Our Family Stories' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Community Circle' }));
+    expect(await screen.findByRole('heading', { name: 'Our Family Stories' })).toBeDefined();
+    fireEvent.click(screen.getByText('← Back to All Groups'));
+    fireEvent.click(screen.getByRole('button', { name: /Collections/ }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Create collection' }));
+    fireEvent.change(screen.getByLabelText('Collection Title'), { target: { value: 'Family favourites' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Collection', exact: true }));
+    expect(await screen.findByRole('heading', { name: 'Family favourites' })).toBeDefined();
 
     // 5. ---- BATCH GROUPING IN ARCHIVE
     await goto('#/archive');

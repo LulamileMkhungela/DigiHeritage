@@ -165,9 +165,9 @@ export default function Reader({ workId, chapterId }: { workId: string; chapterI
             className="btn small"
             onClick={() => setMediaModalMode('video')}
             style={{ fontWeight: 700, background: '#fee2e2', color: '#991b1b', borderColor: '#fecaca' }}
-            title="Watch visual dramatization video"
+            title="Check video availability"
           >
-            📹 Watch
+            📹 Video info
           </button>
         </div>
 
@@ -388,6 +388,7 @@ export default function Reader({ workId, chapterId }: { workId: string; chapterI
             videoDemonstration: work.videoDemonstration,
           }}
           initialMode={mediaModalMode}
+          initialChapter={currentChapterIdx}
         />
       )}
     </div>

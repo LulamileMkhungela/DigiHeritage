@@ -114,7 +114,7 @@ export default function CeremoniesHub({ ceremonyId }: CeremoniesHubProps) {
               💍 Traditional Marriage & Lobola Hub
             </h1>
             <p className="fb-feed-subtext" style={{ maxWidth: 680 }}>
-              Step-by-step guides, etiquette rules (inhlonipho), delegation protocols, and traditional attire for Zulu, Xhosa, Basotho, Batswana, and Venda wedding processes.
+              Starter guides to some marriage customs and clothing. Practices vary between families, places and generations; these descriptions are not universal rules or verified advice. Ask the people involved and knowledgeable community members what is appropriate, and respect everyone’s consent.
             </p>
           </div>
           <div className="row items-center gap-sm wrap-xs">
@@ -210,7 +210,7 @@ export default function CeremoniesHub({ ceremonyId }: CeremoniesHubProps) {
       </section>
 
       {/* Main Ceremonies Grid */}
-      <div className="ceremonies-main-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+      <div className="ceremonies-main-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
         {filteredCeremonies.map((c) => (
           <article
             key={c.id}
@@ -342,6 +342,7 @@ export default function CeremoniesHub({ ceremonyId }: CeremoniesHubProps) {
             </div>
 
             <div className="modal-body stack-md" style={{ paddingTop: 16 }}>
+              <p className="discover-scope">This starter guide has not been independently verified. Customs vary across families and communities; consult the people involved, respect consent, and do not treat these descriptions as fixed rules.</p>
               {/* Cultural Significance Banner */}
               <div style={{ background: '#fffbeb', borderLeft: '4px solid #f59e0b', padding: '12px 16px', borderRadius: 6 }}>
                 <b style={{ color: '#92400e', display: 'block', marginBottom: 4 }}>Sacred Cultural Covenant:</b>

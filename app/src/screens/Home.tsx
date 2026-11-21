@@ -321,7 +321,7 @@ export default function Home() {
                 📖 Fireside Stories, Classic/Modern Books & Indigenous Games
               </b>
               <span className="small muted" style={{ display: 'block' }}>
-                Choose to Read, Listen to Elder Narration, or Watch Video in everything!
+                Read or listen using your device voice. Video is available only where a recording has been supplied.
               </span>
             </div>
             <div className="row gap-xs">
@@ -894,12 +894,13 @@ export default function Home() {
                         <div className="row gap-xs items-center">
                           <span className="audio-icon">🎙️</span>
                           <div>
-                            <b>Elder Voice Recording</b>
-                            <span className="small muted block">Authentic oral history</span>
+                            <b>Audio attachment</b>
+                            <span className="small muted block">{post.media.url || post.media.dataUrl ? 'Recorded audio' : 'No recording available'}</span>
                           </div>
                         </div>
-                        <span className="badge small">{post.media.durationSec || 45}s</span>
+                        {post.media.durationSec != null && <span className="badge small">{post.media.durationSec}s</span>}
                       </div>
+                      {(post.media.url || post.media.dataUrl) && <audio controls preload="metadata" src={post.media.dataUrl || post.media.url} style={{ width: '100%', marginTop: 8 }} />}
                     </div>
                   )}
                 </div>

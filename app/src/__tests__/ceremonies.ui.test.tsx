@@ -34,13 +34,12 @@ describe('Traditional Ceremonies, Lobola & Weddings, Books, Food & Play activiti
     fireEvent.click(screen.getByText('Start learning'));
     await wait(50);
 
-    // Verify Facebook Left Sidebar has shortcuts
-    expect(screen.getByText(/Lobola & Wedding Ceremonies/)).toBeDefined();
-    expect(screen.getByText(/Books, Novels & Literature/)).toBeDefined();
-    expect(screen.getByText(/Traditional Food & Recipes/)).toBeDefined();
-    expect(screen.getByText(/Play Activities & Indigenous Games/)).toBeDefined();
-
-    // Verify Feed Filter has ceremony, literature, food, games tabs
+    // Discover links to these heritage areas in the mobile navigation.
+    await goto('#/discover');
+    for (const name of ['Ceremonies', 'Library', 'Heritage kitchen', 'Indigenous games']) {
+      expect(screen.getByText(name)).toBeDefined();
+    }
+    await goto('#/feed');
     expect(screen.getByText('💍 Lobola & Weddings')).toBeDefined();
     expect(screen.getByText('📚 Books & Poetry')).toBeDefined();
     expect(screen.getByText('🍲 Food & Recipes')).toBeDefined();
@@ -97,7 +96,7 @@ describe('Traditional Ceremonies, Lobola & Weddings, Books, Food & Play activiti
     await wait(30);
 
     // 6. ---- RETURN TO HOME FEED AND VERIFY SHARED CEREMONY POST
-    await goto('#/');
+    await goto('#/feed');
     await wait(50);
     expect(screen.getAllByText(/Preserving our sacred traditions/).length).toBeGreaterThan(0);
 

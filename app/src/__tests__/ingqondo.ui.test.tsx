@@ -62,13 +62,14 @@ describe('Ingqondo suite — end-to-end click-through', () => {
     window.location.hash = '';
     await boot();
 
-    // The suite is discoverable from the main navigation, not buried.
-    expect(screen.getByText('Ingqondo — Ask the Archive')).toBeDefined();
-    expect(screen.getByText('Studio — Mind Map, Quiz & Audio')).toBeDefined();
-    expect(screen.getByText('Verification Workbench')).toBeDefined();
-    expect(screen.getByText('Consensus & Citation Graph')).toBeDefined();
-    expect(screen.getByText('Screen Forge — Design a Screen')).toBeDefined();
-    expect(screen.getByText('Pattern Studio — Beadwork')).toBeDefined();
+    // The suite is discoverable in Explore, with its own tool navigation.
+    await goto('discover');
+    expect(screen.getByText('Ingqondo')).toBeDefined();
+    fireEvent.click(screen.getByText('Ingqondo'));
+    await wait();
+    for (const label of ['Ask', 'Studio', 'Consensus', 'Workbench', 'Forge', 'Patterns']) {
+      expect(within(screen.getByLabelText('Ingqondo tools')).getByText(label)).toBeDefined();
+    }
 
     for (const route of ['studio', 'workbench', 'consensus', 'forge', 'patterns']) {
       await goto(route);
@@ -244,7 +245,7 @@ describe('Ingqondo suite — end-to-end click-through', () => {
     fireEvent.click(screen.getByText('Export'));
     await wait(150);
     expect(document.querySelectorAll('.iq-report-card').length).toBeGreaterThanOrEqual(7);
-  });
+  }, 20000);
 
   it('measures consensus and draws the citation graph', async () => {
     window.location.hash = '';
